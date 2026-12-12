@@ -936,7 +936,7 @@ body {
   z-index: 1;
   flex: 1;
   min-height: 170px;
-  margin: 9px 9px 0;
+  margin: 40px 9px 0;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -1017,7 +1017,7 @@ body {
   z-index: 4;
   display: flex;
   align-items: stretch;
-  margin: -20px 3px 9px;
+  margin: -12px 3px 9px;
   transform: rotate(-4deg);
   background: linear-gradient(90deg, #4a1fa3, #6d3fd9 60%, #4a1fa3);
   border: 2px solid #a78bfa;
@@ -1043,8 +1043,8 @@ body {
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 9px;
+  gap: 7px;
+  padding: 4px 9px;
   min-width: 0;
 }
 
@@ -1055,8 +1055,8 @@ body {
 }
 
 .ffws-1st-logo {
-  width: 20px;
-  height: 20px;
+  width: 28px;
+  height: 28px;
   object-fit: contain;
   border-radius: 3px;
   flex-shrink: 0;
@@ -1069,9 +1069,11 @@ body {
   color: #ffffff;
   letter-spacing: 0.3px;
   text-transform: uppercase;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.05;
+  word-break: break-word;
 }
 
 /* STATS PANEL */
@@ -1168,6 +1170,10 @@ body {
   min-height: 25px;
 }
 
+.ffws-right-col .ffws-row {
+  flex: 1 1 auto;
+}
+
 .ffws-team-strip {
   display: flex;
   align-items: center;
@@ -1245,26 +1251,6 @@ body {
 .ffws-foot {
   border-top-color: rgba(255, 255, 255, 0.16);
   color: #cbd5e1;
-}
-
-@media (max-width: 720px) {
-  .ffws-header {
-    grid-template-columns: 1fr;
-    row-gap: 6px;
-    text-align: center;
-  }
-
-  .ffws-header-logo {
-    justify-self: center;
-  }
-
-  .ffws-match-ribbon {
-    margin-left: 0;
-  }
-
-  .ffws-board {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* FLAG IMAGE */
@@ -1436,43 +1422,54 @@ body {
 /* CHAMPION BANNER */
 .total-champ {
   display: grid;
-  grid-template-columns: 1.25fr 1fr;
+  grid-template-columns: 1.5fr 1fr;
   min-height: 130px;
   margin-bottom: 14px;
-  border-radius: 4px;
-  overflow: hidden;
-  background: linear-gradient(100deg, #ff8a1f, #c2410c);
-  border: 1px solid rgba(255, 190, 90, 0.5);
+  border-radius: 0;
+  overflow: visible !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .total-champ-photo {
   position: relative;
   overflow: hidden;
+  height: 230px;
   min-height: 130px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  box-sizing: border-box;
 }
 
 .total-champ-photo::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 46px;
-  background: linear-gradient(90deg, transparent, #17100c);
+  display: none;
 }
 
 .total-champ-img {
   position: absolute;
   inset: 0;
+  display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: top center;
+  max-width: 100%;
+  object-fit: cover !important;
+  object-position: center top;
 }
 
 .total-champ-placeholder {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1480,6 +1477,9 @@ body {
   gap: 4px;
   color: rgba(255, 255, 255, 0.85);
   font-size: 34px;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
 }
 
 .total-champ-placeholder small {
@@ -1490,55 +1490,138 @@ body {
 
 .total-champ-tag {
   position: absolute;
-  top: 8px;
-  left: 8px;
-  z-index: 2;
-  background: #1a0f0a;
-  border: 1px solid #f5a524;
-  color: #fff;
-  font: 800 11px "Barlow Condensed", sans-serif;
-  letter-spacing: 1.5px;
-  padding: 3px 9px;
+  top: 14px;
+  left: 0;
+  z-index: 3;
+  isolation: isolate;
+  padding: 6px 34px 6px 20px;
+  background: none;
+  border: none;
+  color: #2a1200;
+  font: 900 italic 32px/1.1 "Barlow Condensed", sans-serif;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.total-champ-tag::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -14px;
+  right: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, #ffb200, #ff7a00 65%, #ff4d00);
+  transform: skewX(-14deg);
+  box-shadow:
+    0 0 22px rgba(255, 140, 0, 0.75),
+    5px 5px 0 rgba(0, 0, 0, 0.45);
+}
+
+.total-champ-tag::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 58%;
+  width: 14px;
+  z-index: -1;
+  background: rgba(255, 255, 255, 0.35);
+  transform: skewX(-14deg);
 }
 
 .total-champ-info {
-  background: #17100c;
-  padding: 12px 16px 10px;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 16px 22px 12px;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 8px;
+  gap: 14px;
   min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .total-champ-stats {
+  width: 100%;
+  min-width: 0;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   text-align: center;
-  gap: 6px;
+  gap: 16px;
+  box-sizing: border-box;
+}
+
+.total-champ-stats > div {
+  position: relative;
+  z-index: 0;
+  padding: 0 6px 10px;
+  min-width: 0;
+  text-align: center;
+  overflow: visible;
+}
+
+.total-champ-stats > div::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 11px;
+  bottom: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(255, 138, 31, 0.30), rgba(255, 138, 31, 0.07));
+  border: 1.5px solid rgba(255, 170, 60, 0.8);
+  transform: skewX(-12deg);
 }
 
 .total-champ-stats small {
+  display: inline-block;
+  padding: 2px 14px;
+  background: linear-gradient(90deg, #ff9a1f, #ffc23d);
+  color: #2a1200;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 900;
+  letter-spacing: 1.2px;
+  transform: skewX(-12deg);
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
+}
+
+.total-champ-stats small span {
   display: block;
-  font-size: 9px;
-  font-weight: 700;
-  font-style: italic;
-  letter-spacing: 1px;
-  color: #e9dccd;
+  white-space: nowrap;
+  transform: skewX(12deg);
 }
 
 .total-champ-stats strong {
   display: block;
-  font: 800 36px/1 "Barlow Condensed", sans-serif;
-  color: #fff;
+  margin-top: 4px;
+  font-family: "Barlow Condensed", sans-serif;
+  font-weight: 800;
+  font-size: clamp(28px, 3.4vw, 42px);
+  line-height: 1.05;
+  color: #ffc21f;
+  text-shadow: 0 3px 0 #8a4600;
+  white-space: nowrap;
+  overflow: visible;
+  text-overflow: unset;
 }
 
 .total-champ-team {
+  width: 100%;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-wrap: wrap;
   gap: 8px;
-  min-width: 0;
+  overflow: visible !important;
+  box-sizing: border-box;
 }
 
 .total-champ-team .ffws-flag .ffws-flag-img {
@@ -1553,25 +1636,43 @@ body {
 }
 
 .total-champ-logo {
-  width: 30px;
-  height: 30px;
+  width: 35px;
+  height: 35px;
+  min-width: 35px;
   object-fit: contain;
+  flex-shrink: 0;
 }
 
-.total-champ-team > span {
-  font: 900 italic 28px "Barlow Condensed", sans-serif;
+.total-champ-team > span:last-child {
+  display: block;
+  flex: 1 1 120px;
+  min-width: 0;
+  max-width: 100%;
+  font-family: "Barlow Condensed", sans-serif;
+  font-weight: 900;
+  font-style: italic;
   text-transform: uppercase;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal !important;
+  overflow: visible !important;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  text-overflow: unset !important;
+  height: auto;
+  line-height: 1.25;
+  font-size: clamp(16px, 2.2vw, 24px);
 }
 
 .total-champ-sub {
+  display: block;
+  max-width: 100%;
   text-align: center;
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 2px;
   color: #b9a794;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
 }
 
 /* TWO TABLES (1-6 and 7-12) */
@@ -1687,20 +1788,6 @@ body {
   letter-spacing: 1.5px;
   text-transform: uppercase;
   color: #c9b8a5;
-}
-
-@media (max-width: 720px) {
-  .total-tables {
-    grid-template-columns: 1fr;
-  }
-
-  .total-title {
-    font-size: 34px;
-  }
-
-  .total-champ {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* MATCH SUMMARY */
@@ -1957,8 +2044,30 @@ body {
 }
 
 @media (max-width: 720px) {
+  .match-layout .preview-panel,
+  .overall-panel {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
   .ffws-board {
-    grid-template-columns: 1fr;
+    grid-template-columns: 185px minmax(460px, 1fr) !important;
+    gap: 10px !important;
+    min-width: 655px;
+  }
+
+  .ffws-header {
+    grid-template-columns: 185px minmax(0, 1fr) !important;
+    text-align: left !important;
+    min-width: 655px;
+  }
+
+  .ffws-header-logo {
+    justify-self: start !important;
+  }
+
+  .ffws-match-ribbon {
+    margin-left: 36px !important;
   }
 
   .ffws-main-title {
@@ -1967,7 +2076,24 @@ body {
 
   .ffws-col-head,
   .ffws-row {
-    grid-template-columns: minmax(0, 1fr) 44px 52px 44px;
+    grid-template-columns: minmax(0, 1fr) 48px 58px 48px !important;
+  }
+
+  .total-poster {
+    min-width: 760px;
+  }
+
+  .total-tables {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 10px !important;
+  }
+
+  .total-champ {
+    grid-template-columns: 1.35fr 1fr !important;
+  }
+
+  .total-title {
+    font-size: 44px !important;
   }
 }
 
@@ -2096,6 +2222,48 @@ body {
   .match-summary-grid {
     grid-template-columns: 1fr;
   }
+
+  .total-champ-photo {
+    height: 165px;
+  }
+
+  .total-champ-tag {
+    top: 10px;
+    padding: 4px 24px 4px 14px;
+    font-size: 22px;
+    letter-spacing: 2px;
+  }
+
+  .total-champ-info {
+    padding: 12px 12px 10px;
+  }
+
+  .total-champ-team {
+    gap: 6px;
+  }
+
+  .total-champ-team .total-champ-logo {
+    width: 29px;
+    height: 29px;
+    min-width: 29px;
+  }
+
+  .total-champ-team > span:last-child {
+    font-size: 16px;
+  }
+
+  .total-champ-stats {
+    gap: 8px;
+  }
+
+  .total-champ-stats strong {
+    font-size: 22px;
+  }
+
+  .total-champ-stats small {
+    padding: 2px 8px;
+    font-size: 8px;
+  }
 }
 
 /* =========================================
@@ -2103,6 +2271,11 @@ body {
 ========================================= */
 
 @media print {
+  @page {
+    size: landscape;
+    margin: 8mm;
+  }
+
   body {
     background: #fff !important;
     color: #111 !important;
@@ -2148,11 +2321,28 @@ body {
   .total-poster {
     border-radius: 0;
     min-height: 0;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    transform: none !important;
   }
 
   .total-poster {
     max-width: none;
     color: #fff !important;
+  }
+
+  .ffws-board {
+    grid-template-columns: 210px minmax(0, 1fr) !important;
+    min-width: 0 !important;
+  }
+
+  .total-tables {
+    grid-template-columns: 1fr 1fr !important;
+  }
+
+  .total-champ {
+    grid-template-columns: 1.5fr 1fr !important;
   }
 
   .total-row {
@@ -2415,6 +2605,30 @@ body.no-anim *::before,
 body.no-anim *::after {
   animation: none !important;
   transition: none !important;
+}
+
+body.no-anim .result-poster,
+body.no-anim .ffws-poster {
+  width: 920px !important;
+  max-width: 920px !important;
+  min-width: 920px !important;
+  transform: none !important;
+}
+
+body.no-anim .total-poster {
+  width: 860px !important;
+  max-width: 860px !important;
+  min-width: 860px !important;
+  transform: none !important;
+}
+
+body.no-anim .ffws-board {
+  grid-template-columns: 210px minmax(0, 1fr) !important;
+  min-width: 0 !important;
+}
+
+body.no-anim .total-tables {
+  grid-template-columns: 1fr 1fr !important;
 }
 
 @media print {
@@ -2841,161 +3055,6 @@ body {
   }
 }
 
-
-/* =========================================
-   FINAL OVERALL CHAMPION CONTAINER FIX
-   PHOTO + TEAM NAME + TOTAL POINTS
-========================================= */
-
-/* Main champion container */
-.total-champ {
-  width: 100%;
-  min-width: 0;
-  overflow: visible !important;
-  box-sizing: border-box;
-}
-
-.total-champ-info {
-  min-width: 0;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-/* Champion team photo area */
-.total-champ-photo {
-  min-width: 0;
-  height: 180px;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-}
-
-/* Show the complete team photo */
-.total-champ-photo .total-champ-img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  max-width: 100%;
-  object-fit: contain !important;
-  object-position: center;
-}
-
-/* Champion photo placeholder */
-.total-champ-photo .total-champ-placeholder {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* Champion statistics */
-.total-champ-stats {
-  width: 100%;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  box-sizing: border-box;
-}
-
-.total-champ-stats > div {
-  min-width: 0;
-  text-align: center;
-  overflow: visible;
-}
-
-.total-champ-stats small {
-  display: block;
-  white-space: normal;
-  overflow: visible;
-  text-overflow: unset;
-}
-
-.total-champ-stats strong {
-  display: block;
-  white-space: nowrap;
-  overflow: visible;
-  text-overflow: unset;
-  font-size: clamp(17px, 2.5vw, 25px);
-  line-height: 1.3;
-}
-
-/* Champion team name and logo */
-.total-champ-team {
-  width: 100%;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  overflow: visible !important;
-  box-sizing: border-box;
-}
-
-.total-champ-team .total-champ-logo {
-  width: 35px;
-  height: 35px;
-  min-width: 35px;
-  object-fit: contain;
-  flex-shrink: 0;
-}
-
-/* Full team name - no cutting */
-.total-champ-team > span:last-child {
-  display: block;
-  flex: 1 1 120px;
-  min-width: 0;
-  max-width: 100%;
-  white-space: normal !important;
-  overflow: visible !important;
-  overflow-wrap: anywhere;
-  word-break: normal;
-  text-overflow: unset !important;
-  height: auto;
-  line-height: 1.25;
-  font-size: clamp(16px, 2.2vw, 24px);
-}
-
-/* Champion subtitle */
-.total-champ-sub {
-  display: block;
-  max-width: 100%;
-  white-space: normal;
-  overflow: visible;
-  text-overflow: unset;
-}
-
-/* Mobile adjustments */
-@media (max-width: 600px) {
-  .total-champ-photo {
-    height: 145px;
-  }
-
-  .total-champ-team {
-    gap: 6px;
-  }
-
-  .total-champ-team .total-champ-logo {
-    width: 29px;
-    height: 29px;
-    min-width: 29px;
-  }
-
-  .total-champ-team > span:last-child {
-    font-size: 16px;
-  }
-
-  .total-champ-stats {
-    gap: 3px;
-  }
-
-  .total-champ-stats strong {
-    font-size: 17px;
-  }
-}
 /* =========================================
    HOME PAGE SIDEBAR, WELCOME & FF MAPS
 ========================================= */
@@ -3215,6 +3274,7 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
 /* =========================================
    CHAMPION RUSH 10-MATCH & JUST CHAMPION POSTER
 ========================================= */
@@ -3248,9 +3308,7 @@ body {
   }
 }
 
-/* JUST CHAMPION SOLO POSTER
-   Fixed 540x675 (4:5) poster laid out with absolute positions, angled shapes
-   are inline SVG (html2canvas-safe). Scaled on small screens by fitChampionPoster(). */
+/* JUST CHAMPION SOLO POSTER */
 #scpFit {
   width: 100%;
   max-width: 540px;
@@ -3381,7 +3439,7 @@ body {
   overflow: hidden;
 }
 
-/* photo (angled gold frame, cut corners drawn with SVG) */
+/* photo */
 #soloChampionCard {
   left: 0;
   top: 0;
@@ -3640,7 +3698,6 @@ body {
 ========================================= */
 
 .total-row.top,
-.total-champ,
 .solo-champ-card,
 .ffws-booyah-box {
   position: relative;
@@ -3650,7 +3707,6 @@ body {
 
 /* Frequent electric shock aura on target cards & #1 row */
 .total-row.top::before,
-.total-champ::before,
 .solo-champ-card::before,
 .ffws-booyah-box::before {
   content: "";
@@ -3726,7 +3782,6 @@ body {
     opacity: 0;
     transform: scale(1) translate(0, 0);
   }
-  /* Second quick strike in the same cycle for dense lightning feel */
   82% {
     opacity: 0;
   }
@@ -3778,13 +3833,13 @@ body {
 
 /* Pause / hide during print or PNG download */
 .no-anim .total-row.top::before,
-.no-anim .total-champ::before,
 .no-anim .solo-champ-card::before,
 .no-anim .ffws-booyah-box::before,
 .no-anim .electric-bolt-layer {
   animation: none !important;
   opacity: 0 !important;
 }
+
 /* =========================================
    INSTANT TWO-WAY WEB <-> LIVE SYNC BAR
 ========================================= */
@@ -3828,7 +3883,6 @@ body.live-overlay-mode .live-exit-bar:hover {
   opacity: 1;
 }
 
-/* Live overlay clean view */
 body.live-overlay-mode .topbar,
 body.live-overlay-mode .nav-wrap,
 body.live-overlay-mode .site-footer,
@@ -3844,6 +3898,7 @@ body.live-overlay-mode .hint {
 
 body.live-overlay-mode {
   background: transparent;
+  --live-poster-width: 1000px;
 }
 
 body.live-overlay-mode .ambient {
@@ -3851,7 +3906,7 @@ body.live-overlay-mode .ambient {
 }
 
 body.live-overlay-mode .container {
-  max-width: 100%;
+  max-width: var(--live-poster-width);
   padding: 12px;
   margin: 0 auto;
 }
@@ -3866,6 +3921,7 @@ body.live-overlay-mode .preview-panel {
   box-shadow: none;
   padding: 0;
 }
+
 /* =========================================
    FIX MAP GRID OVERFLOW & CARD FIT
 ========================================= */
@@ -3914,217 +3970,7 @@ body.live-overlay-mode .preview-panel {
 }
 
 /* =========================================
-   CHAMPION BANNER V2 (Final Overall Standing)
-   - no orange border / frame around team pic
-   - bigger team pic
-   - big CHAMPIONS badge with background + glow
-   - angled (slanted) ELIMS / BOOYAH / TOTAL boxes
-   Shared by Normal Tour and Champion Rush posters.
-========================================= */
-
-.total-champ {
-  grid-template-columns: 1.5fr 1fr;
-  background: #120a06;
-  border: none;
-  border-radius: 0;
-}
-
-/* photo: bigger, no orange frame (dark behind the photo instead) */
-.total-champ-photo {
-  height: 230px;
-  background: #0d0704;
-}
-
-/* big CHAMPIONS badge */
-.total-champ-tag {
-  top: 14px;
-  left: 0;
-  z-index: 3;
-  isolation: isolate;
-  padding: 6px 34px 6px 20px;
-  background: none;
-  border: none;
-  color: #2a1200;
-  font: 900 italic 32px/1.1 "Barlow Condensed", sans-serif;
-  letter-spacing: 3px;
-  text-transform: uppercase;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
-}
-
-.total-champ-tag::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -14px;
-  right: 0;
-  z-index: -1;
-  background: linear-gradient(90deg, #ffb200, #ff7a00 65%, #ff4d00);
-  transform: skewX(-14deg);
-  box-shadow:
-    0 0 22px rgba(255, 140, 0, 0.75),
-    5px 5px 0 rgba(0, 0, 0, 0.45);
-}
-
-.total-champ-tag::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 58%;
-  width: 14px;
-  z-index: -1;
-  background: rgba(255, 255, 255, 0.35);
-  transform: skewX(-14deg);
-}
-
-/* info panel */
-.total-champ-info {
-  background: linear-gradient(160deg, #21150e, #120a06);
-  padding: 16px 22px 12px;
-  gap: 14px;
-}
-
-/* angled stat boxes */
-.total-champ-stats {
-  gap: 16px;
-}
-
-.total-champ-stats > div {
-  position: relative;
-  z-index: 0;
-  padding: 0 6px 10px;
-  text-align: center;
-}
-
-.total-champ-stats > div::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 11px;
-  bottom: 0;
-  z-index: -1;
-  background: linear-gradient(180deg, rgba(255, 138, 31, 0.30), rgba(255, 138, 31, 0.07));
-  border: 1.5px solid rgba(255, 170, 60, 0.8);
-  transform: skewX(-12deg);
-}
-
-.total-champ-stats small {
-  display: inline-block;
-  padding: 2px 14px;
-  background: linear-gradient(90deg, #ff9a1f, #ffc23d);
-  color: #2a1200;
-  font-size: 10px;
-  font-style: normal;
-  font-weight: 900;
-  letter-spacing: 1.2px;
-  transform: skewX(-12deg);
-}
-
-.total-champ-stats small span {
-  display: block;
-  white-space: nowrap;
-  transform: skewX(12deg);
-}
-
-.total-champ-stats strong {
-  margin-top: 4px;
-  font-size: clamp(28px, 3.4vw, 42px);
-  line-height: 1.05;
-  color: #ffc21f;
-  text-shadow: 0 3px 0 #8a4600;
-}
-
-@media (max-width: 600px) {
-  .total-champ-photo {
-    height: 165px;
-  }
-
-  .total-champ-tag {
-    top: 10px;
-    padding: 4px 24px 4px 14px;
-    font-size: 22px;
-    letter-spacing: 2px;
-  }
-
-  .total-champ-info {
-    padding: 12px 12px 10px;
-  }
-
-  .total-champ-stats {
-    gap: 8px;
-  }
-
-  .total-champ-stats strong {
-    font-size: 22px;
-  }
-
-  .total-champ-stats small {
-    padding: 2px 8px;
-    font-size: 8px;
-  }
-}
-
-/* keep the champion banner stacked on narrow screens (V2 override above reset it) */
-@media (max-width: 720px) {
-  .total-champ {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* =========================================
-   CHAMPION PHOTO: no black background
-   photo fills the whole cell, black edge fade removed
-========================================= */
-.total-champ-photo {
-  background: linear-gradient(135deg, #ff8a1f, #c2410c);
-}
-
-.total-champ-photo::after {
-  display: none;
-}
-
-.total-champ-photo .total-champ-img {
-  object-fit: cover !important;
-  object-position: center top;
-}
-
-.total-champ-photo .total-champ-placeholder {
-  background: linear-gradient(135deg, #ff8a1f, #c2410c);
-}
-
-/* =========================================
-   CHAMPION BANNER: NO BORDER, NO BACKGROUND
-   (poster background shows through everywhere)
-========================================= */
-.total-champ,
-.total-champ-info,
-.total-champ-photo,
-.total-champ-photo .total-champ-placeholder {
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-}
-
-.total-champ {
-  border-radius: 0;
-}
-
-/* remove the animated electric border around the banner */
-.total-champ::before {
-  display: none !important;
-}
-
-.total-champ-photo::after {
-  display: none !important;
-}
-
-
-/* =========================================
    PARTICIPANT TEAMS POSTER
-   Fixed 540x675 (4:5), absolute layout, SVG angled tiles (html2canvas-safe).
-   Scaled on small screens by fitScaledPoster().
 ========================================= */
 .pt-edit {
   margin-bottom: 18px;
@@ -4392,13 +4238,7 @@ body.live-overlay-mode .preview-panel {
   }
 }
 
-
-/* =========================================
-   FLOATING "BOAT" ANIMATION (Participant Teams poster)
-   tiles bob up/down and sway gently, each with its own timing.
-   Disabled automatically in PNG export, print and reduced-motion
-   (body.no-anim / @media print / prefers-reduced-motion rules above).
-========================================= */
+/* FLOATING "BOAT" ANIMATION (Participant Teams poster) */
 @keyframes ptBoatFloat {
   0%   { transform: translateY(0)    rotate(-1.2deg); }
   25%  { transform: translateY(-4px) rotate(0.2deg); }
@@ -4435,14 +4275,7 @@ body.live-overlay-mode .preview-panel {
 .pt-grid .pt-tile:nth-child(11) { animation-duration: 4.9s; animation-delay: -3.3s; }
 .pt-grid .pt-tile:nth-child(12) { animation-duration: 5.3s; animation-delay: -4.13s; }
 
-
-/* =========================================
-   FLOATING "BOAT" ANIMATION: ALL STANDING TEAM ROWS
-   (Match standing + Overall standing, Normal Tour and Champion Rush)
-   Smaller movement than the participant tiles so tables stay readable.
-   Stops in PNG export (body.no-anim), print and reduced-motion.
-   While a page is entering, the existing entrance animation runs first.
-========================================= */
+/* FLOATING "BOAT" ANIMATION: ALL STANDING TEAM ROWS */
 @keyframes rowBoatFloat {
   0%   { transform: translateY(0)    rotate(-0.18deg); }
   25%  { transform: translateY(-1px) rotate(0deg); }
@@ -4471,7 +4304,6 @@ body.live-overlay-mode .preview-panel {
 .total-row:nth-child(12), .ffws-row:nth-child(12) { animation-duration: 4.7s; animation-delay: -3.04s; }
 .total-row:nth-child(13), .ffws-row:nth-child(13) { animation-duration: 5.5s; animation-delay: -3.71s; }
 .total-row:nth-child(14), .ffws-row:nth-child(14) { animation-duration: 4.9s; animation-delay: -4.38s; }
-
 
 /* =========================================
    ABOUT US (extra sections)
@@ -4618,10 +4450,8 @@ body.live-overlay-mode .preview-panel {
   }
 }
 
-
 /* =========================================
-   WEBSITE FOOTER (3 columns: organization | copyright | developer)
-   Fixed content, not part of tournament data.
+   WEBSITE FOOTER
 ========================================= */
 .site-footer.ft {
   padding: 0;
@@ -4720,9 +4550,6 @@ body.live-overlay-mode .preview-panel {
 
   .ft-right {
     justify-content: center;
-  }
-
-  .ft-right {
     flex-direction: column;
     gap: 8px;
   }
@@ -4735,7 +4562,6 @@ body.live-overlay-mode .preview-panel {
     text-align: center;
   }
 }
-
 
 /* =========================================
    TOURNAMENT SLOTS (picker) + header label
@@ -4758,7 +4584,6 @@ body.live-overlay-mode .preview-panel {
   display: none;
 }
 
-/* picker screen: hide controls that belong to an open tournament */
 body.on-picker #homeTopBtn,
 body.on-picker #saveState,
 body.on-picker #backupBtn,
@@ -4870,7 +4695,6 @@ body.on-picker #curTourLabel {
   display: none;
 }
 
-/* banner at the top of the Home screen of an open tournament */
 .home-tour-banner {
   display: flex;
   align-items: center;
@@ -4917,60 +4741,6 @@ body.on-picker #curTourLabel {
     max-width: 140px;
   }
 }
-
-
-/* =========================================
-   BOOYAH CARD: team photo, logo and name must not be covered
-   - photo starts BELOW the BOOYAH! banner
-   - bottom 1ST banner overlaps the photo only a little
-   - full team name (wraps to 2 lines instead of "THE BLOO...")
-   - rows stretch to fill the card height
-========================================= */
-.ffws-booyah-center {
-  margin: 40px 9px 0;
-}
-
-.ffws-1st-banner {
-  margin: -12px 3px 9px;
-}
-
-.ffws-1st-team-bar {
-  gap: 7px;
-  padding: 4px 9px;
-}
-
-.ffws-1st-logo {
-  width: 28px;
-  height: 28px;
-}
-
-.ffws-booyah-team {
-  white-space: normal;
-  overflow: visible;
-  text-overflow: clip;
-  line-height: 1.05;
-  word-break: break-word;
-}
-
-.ffws-right-col .ffws-row {
-  flex: 1 1 auto;
-}
-
-/* =========================================
-   LIVE WINDOW: compact poster (not full page)
-   The poster keeps a normal "small" size and sits in the middle of the window.
-   Change --live-poster-width to make it smaller or bigger.
-========================================= */
-body.live-overlay-mode {
-  --live-poster-width: 1000px;
-}
-
-body.live-overlay-mode .container {
-  max-width: var(--live-poster-width);
-  padding: 12px;
-  margin: 0 auto;
-}
-
 
 /* =========================================
    LOGIN POP-UP, ADMIN PANEL, TOAST
@@ -5093,6 +4863,18 @@ body.on-picker #lockTopBtn {
 .adm-input {
   width: 100%;
   min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid #d5c4f2;
+  border-radius: 10px;
+  background: #fffdf7;
+  color: #351b59;
+  font: 600 13px Inter, Arial, sans-serif;
+  outline: none;
+}
+
+.adm-input:focus {
+  border-color: #7542bd;
+  box-shadow: 0 0 0 3px rgba(117, 66, 189, 0.15);
 }
 
 .adm-pass {
@@ -5145,22 +4927,6 @@ body.on-picker #lockTopBtn {
   }
 }
 
-.adm-input {
-  padding: 11px 12px;
-  border: 1px solid #d5c4f2;
-  border-radius: 10px;
-  background: #fffdf7;
-  color: #351b59;
-  font: 600 13px Inter, Arial, sans-serif;
-  outline: none;
-}
-
-.adm-input:focus {
-  border-color: #7542bd;
-  box-shadow: 0 0 0 3px rgba(117, 66, 189, 0.15);
-}
-
-
 /* =========================================
    ACCOUNTS: login page, user chip, admin panel rows
 ========================================= */
@@ -5181,7 +4947,6 @@ body.on-picker #lockTopBtn {
   display: none;
 }
 
-/* login page: show only the brand in the header */
 body.on-login #tournamentsTopBtn,
 body.on-login #homeTopBtn,
 body.on-login #saveState,
@@ -5333,7 +5098,6 @@ body.on-login #logoutTopBtn {
   }
 }
 
-
 /* locked tournaments (no permission) */
 .tour-slot.is-locked {
   opacity: 0.72;
@@ -5358,7 +5122,8 @@ body.on-login #logoutTopBtn {
   font-weight: 700;
   color: #6a4700;
 }
-/* উপরের Navbar / Header অংশে থাকা বড় লোগো বা ব্যানার ছোট করার জন্য */
+
+/* NAVBAR / HEADER LOGO SIZE FIX */
 header,
 .navbar,
 .topbar,
@@ -5384,7 +5149,6 @@ nav svg {
   object-fit: contain;
 }
 
-/* ভেতরে কোনো বড় green/brand কন্টেইনার বা logo বক্স থাকলে সেটির মাপ ঠিক রাখা */
 header [class*="logo"],
 .navbar [class*="logo"],
 .topbar [class*="logo"],
