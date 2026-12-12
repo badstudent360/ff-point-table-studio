@@ -1,0 +1,1363 @@
+<!DOCTYPE html>
+<html lang="en" data-app-version="2026-12-12.3">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#090b12">
+  <meta name="description" content="Free Fire Esports Point Table Studio">
+  <title>FF Esports Point Table</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=Exo+2:ital,wght@0,700;0,800;0,900;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="style.css?v=2026-12-12.3">
+</head>
+
+<body>
+
+  <div class="ambient ambient-one"></div>
+  <div class="ambient ambient-two"></div>
+
+  <!-- HEADER -->
+  <header class="topbar">
+  <div class="brand" aria-label="FF Point Table Studio">
+  <img src="logo.jpeg" alt="LOGO">
+    <div>
+      <strong id="brandTitle">FF <span>POINT TABLE</span> STUDIO</strong>
+      <small>ESPORTS TOURNAMENT CONTROL CENTER</small>
+    </div>
+  </div>
+    <div class="top-actions">
+      <button type="button" class="btn btn-quiet" id="tournamentsTopBtn">🏆 Tournaments</button>
+      <span class="user-chip" id="userChip"></span>
+      <button type="button" class="btn btn-quiet" id="logoutTopBtn" hidden>Logout</button>
+      <button type="button" class="cur-tour" id="curTourLabel" title="Current tournament"></button>
+      <button type="button" class="btn btn-quiet" id="homeTopBtn">🏠 Home</button>
+      <span class="save-state" id="saveState">● LOCAL AUTO-SAVE</span>
+      <button type="button" class="btn btn-quiet" id="backupBtn">Backup</button>
+
+      <label class="btn btn-quiet file-label" id="restoreLabel">
+        Restore
+        <input type="file" id="restoreInput" accept="application/json">
+      </label>
+
+      <button type="button" class="btn btn-danger" id="resetBtn">Reset All</button>
+    </div>
+  </header>
+
+  <!-- NORMAL TOUR NAVIGATION -->
+  <nav class="nav-wrap" id="tourNavWrap" style="display: none;">
+    <div class="nav" id="nav">
+      <button type="button" class="nav-btn" id="backToHomeNav">← Home</button>
+      <button type="button" class="nav-btn active" data-view="setup">⚙ Setup &amp; Rules</button>
+      <button type="button" class="nav-btn" data-view="participants">👥 Participant Teams</button>
+
+      <button type="button" class="nav-btn" data-view="match" data-match="0">Match 1</button>
+      <button type="button" class="nav-btn" data-view="match" data-match="1">Match 2</button>
+      <button type="button" class="nav-btn" data-view="match" data-match="2">Match 3</button>
+      <button type="button" class="nav-btn" data-view="match" data-match="3">Match 4</button>
+      <button type="button" class="nav-btn" data-view="match" data-match="4">Match 5</button>
+      <button type="button" class="nav-btn" data-view="match" data-match="5">Match 6</button>
+      <button type="button" class="nav-btn" data-view="match" data-match="6">Match 7</button>
+      <button type="button" class="nav-btn" data-view="match" data-match="7">Match 8</button>
+
+      <button type="button" class="nav-btn nav-highlight" data-view="overall">🏆 Overall Standing</button>
+      <button type="button" class="nav-btn nav-podium" data-view="podium">👑 Top 3 Poster</button>
+    </div>
+  </nav>
+
+  <!-- CHAMPION RUSH NAVIGATION (10 MATCHES + OVERALL + TOP 3 + JUST CHAMPION) -->
+  <nav class="nav-wrap" id="rushNavWrap" style="display: none;">
+    <div class="nav" id="rushNav">
+      <button type="button" class="nav-btn" id="backToHomeRushNav">← Home</button>
+      <button type="button" class="nav-btn" data-rush-view="rushSetup">🔥 Rush Setup</button>
+      <button type="button" class="nav-btn" data-rush-view="rushBranding">🎨 Teams &amp; Branding</button>
+      <button type="button" class="nav-btn" data-rush-view="rushParticipants">👥 Participant Teams</button>
+
+      <button type="button" class="nav-btn" data-rush-view="rushMatch" data-rush-match="0">Match 1</button>
+      <button type="button" class="nav-btn" data-rush-view="rushMatch" data-rush-match="1">Match 2</button>
+      <button type="button" class="nav-btn" data-rush-view="rushMatch" data-rush-match="2">Match 3</button>
+      <button type="button" class="nav-btn" data-rush-view="rushMatch" data-rush-match="3">Match 4</button>
+      <button type="button" class="nav-btn" data-rush-view="rushMatch" data-rush-match="4">Match 5</button>
+      <button type="button" class="nav-btn" data-rush-view="rushMatch" data-rush-match="5">Match 6</button>
+      <button type="button" class="nav-btn" data-rush-view="rushMatch" data-rush-match="6">Match 7</button>
+      <button type="button" class="nav-btn" data-rush-view="rushMatch" data-rush-match="7">Match 8</button>
+      <button type="button" class="nav-btn" data-rush-view="rushMatch" data-rush-match="8">Match 9</button>
+      <button type="button" class="nav-btn" data-rush-view="rushMatch" data-rush-match="9">Match 10</button>
+
+      <button type="button" class="nav-btn nav-highlight" data-rush-view="rushOverall">🏆 Rush Overall</button>
+      <button type="button" class="nav-btn nav-podium" data-rush-view="rushPodium">👑 Top 3 Poster</button>
+      <button type="button" class="nav-btn nav-champion" data-rush-view="rushChampion">🥇 Just Champion</button>
+    </div>
+  </nav>
+
+  <main class="container">
+
+    <!-- =====================================
+         HOME PAGE VIEW (SIDEBAR + CONTENT)
+    ====================================== -->
+    <!-- =====================================
+         LOGIN PAGE (first page. No sign up, no forgot password)
+    ====================================== -->
+    <section class="view" id="loginView">
+      <div class="login-wrap">
+        <form class="panel login-card" id="loginForm" autocomplete="on">
+          <div class="login-brand">
+            <span class="login-logo">🔥</span>
+            <div>
+              <strong>FF POINT TABLE STUDIO</strong>
+              <small>ESPORTS TOURNAMENT CONTROL CENTER</small>
+            </div>
+          </div>
+
+          <h2 id="loginTitle">Login</h2>
+          <p class="muted small" id="loginSub"></p>
+
+          <div id="loginFields"></div>
+
+          <p class="auth-error" id="loginError" role="alert"></p>
+
+          <button type="submit" class="btn btn-primary login-btn" id="loginSubmit">Login</button>
+
+          <p class="login-note" id="loginNote">Accounts are created by the Main Admin.</p>
+        </form>
+      </div>
+    </section>
+
+    <!-- =====================================
+         MY TOURNAMENTS (5 separate slots)
+    ====================================== -->
+    <section class="view" id="tournamentsView">
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">MY TOURNAMENTS</p>
+          <h1>Choose a <span>Tournament</span></h1>
+          <p class="muted">
+            5 separate tournaments. Each one has its own name, logo, Normal Tour and Champion Rush.
+            Nothing is shared between them.
+          </p>
+        </div>
+
+        <div class="export-actions" id="pickerAdminBar"></div>
+      </div>
+
+      <div class="tour-slots" id="tourSlots"></div>
+    </section>
+
+    <!-- =====================================
+         ADMIN PANEL (Main Admin only)
+    ====================================== -->
+    <section class="view" id="adminView">
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">MAIN ADMIN</p>
+          <h1>Admin <span>Panel</span></h1>
+          <p class="muted">Control who can open each tournament.</p>
+        </div>
+
+        <div class="export-actions">
+          <button type="button" class="btn btn-quiet" id="adminBackBtn">← Tournaments</button>
+          <button type="button" class="btn btn-quiet" id="adminLogoutBtn">Logout</button>
+        </div>
+      </div>
+
+      <div id="adminRoot"></div>
+    </section>
+
+    <section class="view" id="homeView">
+      <div class="home-tour-banner" id="homeTourBanner"></div>
+
+      <div class="home-layout">
+
+        <!-- LEFT SIDEBAR (3 OPTIONS) -->
+        <aside class="panel home-sidebar">
+          <div class="panel-title">
+            <span class="title-dot purple"></span>
+            <h2>TOURNAMENT MODES</h2>
+          </div>
+
+          <div class="sidebar-menu">
+            <button type="button" class="sidebar-item active" data-home-tab="normal">
+              <span class="sb-icon">🏆</span>
+              <div class="sb-text">
+                <strong>1. Normal Tour Setup</strong>
+                <small>12 Teams • 8 Matches Point Table</small>
+              </div>
+              <span class="sb-arrow">→</span>
+            </button>
+
+            <button type="button" class="sidebar-item" data-home-tab="championRush">
+              <span class="sb-icon">🔥</span>
+              <div class="sb-text">
+                <strong>2. Champion Rush Tour Setup</strong>
+                <small>10 Matches • Rush Rule + Posters</small>
+              </div>
+              <span class="sb-arrow">→</span>
+            </button>
+
+            <button type="button" class="sidebar-item" data-home-tab="about">
+              <span class="sb-icon">ℹ️</span>
+              <div class="sb-text">
+                <strong>3. About Us</strong>
+                <small>Studio Info &amp; Features</small>
+              </div>
+              <span class="sb-arrow">→</span>
+            </button>
+          </div>
+
+          <div class="sidebar-note">
+            <strong>QUICK TIP</strong>
+            <p>Choose <b>Normal Tour Setup</b> for classic 8-match tables or <b>Champion Rush Tour Setup</b> for 10-match Champion Rush format.</p>
+          </div>
+        </aside>
+
+        <!-- RIGHT SIDE CONTENT -->
+        <div class="home-main">
+
+          <!-- TAB 1: WELCOME POST & FF MAPS -->
+          <div class="home-tab-content active" id="tabNormal">
+
+            <article class="panel welcome-banner">
+              <p class="eyebrow">WELCOME TO FF POINT TABLE STUDIO</p>
+              <h1>Manage Your <span>Free Fire</span> Tournaments Like a Pro</h1>
+              <p class="muted">
+                Welcome! Create custom esports point tables, calculate kill and placement points automatically,
+                track Booyah winners, and download broadcast-ready PNG posters in seconds.
+              </p>
+              <div class="welcome-actions">
+                <button type="button" class="btn btn-primary" id="enterNormalTourBtn">
+                  🚀 Open Normal Tour Setup →
+                </button>
+              </div>
+            </article>
+
+            <article class="panel maps-panel">
+              <div class="panel-title">
+                <span class="title-dot gold"></span>
+                <h2>🗺️ FREE FIRE COMPETITIVE MAPS</h2>
+                <span class="pill">OFFICIAL POOL</span>
+              </div>
+              <p class="muted small">Standard Battle Royale maps used in Free Fire Esports &amp; Custom Scrims.</p>
+
+              <div class="ff-maps-grid" id="ffMapsGrid">
+                <article class="ff-map-card" data-map-name="BERMUDA">
+                  <div class="map-thumb">
+                    <img src="barmuda.jpg" alt="Bermuda Map" loading="lazy" onerror="this.closest('.map-thumb').classList.add('no-img'); this.remove();">
+                    <span class="map-badge">MAP 01</span>
+                  </div>
+                  <div class="map-card-body">
+                    <h3>BERMUDA</h3>
+                    <p>Classic competitive island featuring Peak, Clock Tower, Mill, and Pochinok.</p>
+                  </div>
+                </article>
+
+                <article class="ff-map-card" data-map-name="PURGATORY">
+                  <div class="map-thumb">
+                    <img src="purgatory.jpg" alt="Purgatory Map" loading="lazy" onerror="this.closest('.map-thumb').classList.add('no-img'); this.remove();">
+                    <span class="map-badge">MAP 02</span>
+                  </div>
+                  <div class="map-card-body">
+                    <h3>PURGATORY</h3>
+                    <p>Wide rivers, zip-lines, and high-ground rotations around Brasilia and Central.</p>
+                  </div>
+                </article>
+
+                <article class="ff-map-card" data-map-name="KALAHARI">
+                  <div class="map-thumb">
+                    <img src="kalahari.jpg" alt="Kalahari Map" loading="lazy" onerror="this.closest('.map-thumb').classList.add('no-img'); this.remove();">
+                    <span class="map-badge">MAP 03</span>
+                  </div>
+                  <div class="map-card-body">
+                    <h3>KALAHARI</h3>
+                    <p>Desert terrain with vertical cliffs, Refinery, and close-quarters tactical zones.</p>
+                  </div>
+                </article>
+
+                <article class="ff-map-card" data-map-name="ALPINE">
+                  <div class="map-thumb">
+                    <img src="alpine.jpg" alt="Alpine Map" loading="lazy" onerror="this.closest('.map-thumb').classList.add('no-img'); this.remove();">
+                    <span class="map-badge">MAP 04</span>
+                  </div>
+                  <div class="map-card-body">
+                    <h3>ALPINE</h3>
+                    <p>Snowy mountain peaks and rail-line compounds like Snowfall and Militia.</p>
+                  </div>
+                </article>
+
+                <article class="ff-map-card" data-map-name="NEXTERRA">
+                  <div class="map-thumb">
+                    <img src="nexterra.jpg" alt="Nexterra Map" loading="lazy" onerror="this.closest('.map-thumb').classList.add('no-img'); this.remove();">
+                    <span class="map-badge">MAP 05</span>
+                  </div>
+                  <div class="map-card-body">
+                    <h3>NEXTERRA</h3>
+                    <p>Futuristic sci-fi arena featuring anti-gravity zones and Intellect Center.</p>
+                  </div>
+                </article>
+
+                <article class="ff-map-card" data-map-name="SOLARA">
+                  <div class="map-thumb">
+                    <img src="solara.jpg" alt="Solara Map" loading="lazy" onerror="this.closest('.map-thumb').classList.add('no-img'); this.remove();">
+                    <span class="map-badge">MAP 06</span>
+                  </div>
+                  <div class="map-card-body">
+                    <h3>SOLARA</h3>
+                    <p>Modern coastal and canyon battleground designed for fast-paced esports rotations.</p>
+                  </div>
+                </article>
+              </div>
+            </article>
+
+          </div>
+
+          <!-- TAB 2: CHAMPION RUSH TOUR SETUP PREVIEW -->
+          <div class="home-tab-content" id="tabChampionRush">
+            <article class="panel">
+              <div class="panel-title">
+                <span class="title-dot gold"></span>
+                <h2>🔥 CHAMPION RUSH TOUR SETUP</h2>
+                <span class="pill">10 MATCHES FORMAT</span>
+              </div>
+              <p class="muted">
+                In <b>Champion Rush</b> mode, teams play up to <b>10 matches</b>. Once a team reaches your custom
+                <b>Champion Rush Target Points</b>, they become <b>ELIGIBLE</b>—and the first eligible team to win
+                a <b>BOOYAH!</b> after reaching the target becomes <b>CHAMPION</b>!
+              </p>
+
+              <div class="rush-preview-box">
+                <label class="field-label">
+                  Champion Rush Target Points (Adjust Anytime)
+                  <div class="target-stepper">
+                    <button type="button" class="btn btn-quiet btn-small" data-rush-step="-10">-10</button>
+                    <button type="button" class="btn btn-quiet btn-small" data-rush-step="-5">-5</button>
+                    <input type="number" id="rushTargetPoints" value="80" min="1" step="1">
+                    <button type="button" class="btn btn-quiet btn-small" data-rush-step="5">+5</button>
+                    <button type="button" class="btn btn-quiet btn-small" data-rush-step="10">+10</button>
+                  </div>
+                </label>
+
+                <div class="target-presets">
+                  <span>Quick Presets:</span>
+                  <button type="button" class="btn btn-quiet btn-small" data-rush-preset="60">60 PTS</button>
+                  <button type="button" class="btn btn-quiet btn-small" data-rush-preset="80">80 PTS</button>
+                  <button type="button" class="btn btn-quiet btn-small" data-rush-preset="100">100 PTS</button>
+                  <button type="button" class="btn btn-quiet btn-small" data-rush-preset="110">110 PTS</button>
+                  <button type="button" class="btn btn-quiet btn-small" data-rush-preset="120">120 PTS</button>
+                </div>
+
+                <p class="hint">
+                  Uses your shared team names, logos, flags, photos, and branding—with dedicated 10-match scoring, Rush Overall Standing, Top 3 Poster, and Just Champion Poster.
+                </p>
+                <button type="button" class="btn btn-primary" id="startRushInNormalBtn">
+                  🔥 Open Champion Rush Setup (10 Matches) →
+                </button>
+              </div>
+            </article>
+          </div>
+
+          <!-- TAB 3: ABOUT US -->
+          <div class="home-tab-content" id="tabAbout">
+            <article class="panel">
+              <div class="panel-title">
+                <span class="title-dot purple"></span>
+                <h2>ℹ️ ABOUT US</h2>
+              </div>
+              <p class="muted">
+                <b>FF Point Table Studio</b> is built for Free Fire tournament organizers, esports communities,
+                campus LAN hosts, and scrim managers to simplify scorekeeping and graphic generation.
+              </p>
+              <div class="about-features">
+                <div class="about-box">
+                  <strong>⚡ Instant Calculation</strong>
+                  <p>Automatic kill &amp; placement math with duplicate position detection.</p>
+                </div>
+                <div class="about-box">
+                  <strong>🎨 Pro Posters</strong>
+                  <p>One-click PNG &amp; PDF export for Match Standings, Overall Table, Top 3, and Champion Poster.</p>
+                </div>
+                <div class="about-box">
+                  <strong>💾 Auto-Save &amp; Backup</strong>
+                  <p>Browser local storage with JSON backup &amp; restore support.</p>
+                </div>
+                <div class="about-box">
+                  <strong>🔥 Champion Rush Mode</strong>
+                  <p>10-match Rush format with target points, ELIGIBLE status and automatic Champion detection.</p>
+                </div>
+                <div class="about-box">
+                  <strong>👥 Participant Teams Poster</strong>
+                  <p>A line-up poster with every team's logo, flag and name, plus your own date and time text.</p>
+                </div>
+                <div class="about-box">
+                  <strong>📱 Phone &amp; PC Friendly</strong>
+                  <p>Enter scores from your phone during the match and download posters from any screen size.</p>
+                </div>
+              </div>
+
+              <h3 class="about-heading">HOW IT WORKS</h3>
+              <div class="about-steps">
+                <div class="about-step">
+                  <span class="about-step-no">1</span>
+                  <strong>Set up</strong>
+                  <p>Add tournament name, logos, 12 team names, flags and team photos.</p>
+                </div>
+                <div class="about-step">
+                  <span class="about-step-no">2</span>
+                  <strong>Enter scores</strong>
+                  <p>Type each team's position and kills after every match. Points are calculated for you.</p>
+                </div>
+                <div class="about-step">
+                  <span class="about-step-no">3</span>
+                  <strong>Check standings</strong>
+                  <p>Match, Overall and Top 3 tables update live. Duplicate positions are flagged.</p>
+                </div>
+                <div class="about-step">
+                  <span class="about-step-no">4</span>
+                  <strong>Download posters</strong>
+                  <p>Save PNG images to post on social media, or print / save as PDF.</p>
+                </div>
+              </div>
+
+              <h3 class="about-heading">POSTERS YOU CAN MAKE</h3>
+              <div class="about-poster-group">
+                <span class="about-poster-label">Normal Tour</span>
+                <div class="about-chips">
+                  <span>Match Standing</span>
+                  <span>Overall Standing</span>
+                  <span>Top 3 Winners</span>
+                  <span>Participant Teams</span>
+                </div>
+              </div>
+              <div class="about-poster-group">
+                <span class="about-poster-label">Champion Rush</span>
+                <div class="about-chips">
+                  <span>Rush Match Standing</span>
+                  <span>Rush Overall Standing</span>
+                  <span>Rush Top 3</span>
+                  <span>Just Champion</span>
+                  <span>Participant Teams</span>
+                </div>
+              </div>
+
+              <h3 class="about-heading">QUESTIONS &amp; ANSWERS</h3>
+              <div class="about-faq">
+                <details>
+                  <summary>Where is my data saved?</summary>
+                  <p>
+                    Everything is saved automatically in this browser on this device. Use <b>Backup</b> to download a
+                    JSON file regularly, and <b>Restore</b> to load it on another device. Clearing browser data or
+                    pressing <b>Reset All</b> removes the saved tournament.
+                  </p>
+                </details>
+
+                <details>
+                  <summary>How does Champion Rush pick the Champion?</summary>
+                  <p>
+                    When a team's total reaches the Rush target points it becomes <b>ELIGIBLE</b>. The first eligible
+                    team that wins a <b>BOOYAH!</b> after reaching the target becomes the <b>CHAMPION</b>.
+                  </p>
+                </details>
+
+                <details>
+                  <summary>Can I run more than one tournament?</summary>
+                  <p>
+                    Yes. There are <b>5 tournament slots</b> (click <b>🏆 Tournaments</b> at the top). Each slot has its
+                    own name, logo, Normal Tour and Champion Rush, and nothing is shared between slots.
+                  </p>
+                </details>
+
+                <details>
+                  <summary>Do Normal Tour and Champion Rush share teams?</summary>
+                  <p>
+                    No. Team names, logos, flags and branding are separate for each mode (edit Rush ones in
+                    <b>Teams &amp; Branding</b>). Only the kill value and placement points are shared.
+                  </p>
+                </details>
+
+                <details>
+                  <summary>Two teams have the same position. What happens?</summary>
+                  <p>
+                    The app highlights duplicate positions in the score entry so you can fix the mistake before
+                    downloading the poster.
+                  </p>
+                </details>
+
+                <details>
+                  <summary>A flag or logo is missing in my downloaded PNG.</summary>
+                  <p>
+                    Country flags and the PNG export tool load from the internet, so check your connection and try
+                    again. Team logos and photos you upload are saved inside the app and need no internet.
+                  </p>
+                </details>
+              </div>
+            </article>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================
+         CHAMPION RUSH SETUP VIEW
+    ====================================== -->
+    <section class="view" id="rushSetupView">
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">CHAMPION RUSH CONFIGURATION</p>
+          <h1>Champion Rush <span>Setup</span></h1>
+          <p class="muted">Set Rush target points and point rules, then enter scores across Matches 1–10.</p>
+        </div>
+        <span class="pill">12 TEAMS / 10 MATCHES</span>
+      </div>
+
+      <div class="setup-grid">
+        <article class="panel">
+          <div class="panel-title">
+            <span class="title-dot gold"></span>
+            <h2>Rush Rule Settings</h2>
+          </div>
+
+          <label class="field-label">
+            Champion Rush Target Points
+            <div class="target-stepper">
+              <button type="button" class="btn btn-quiet btn-small" data-rush-step="-10">-10</button>
+              <button type="button" class="btn btn-quiet btn-small" data-rush-step="-5">-5</button>
+              <input type="number" id="rushSetupTargetInput" value="80" min="1" step="1">
+              <button type="button" class="btn btn-quiet btn-small" data-rush-step="5">+5</button>
+              <button type="button" class="btn btn-quiet btn-small" data-rush-step="10">+10</button>
+            </div>
+          </label>
+
+          <div class="target-presets">
+            <span>Quick Presets:</span>
+            <button type="button" class="btn btn-quiet btn-small" data-rush-preset="60">60 PTS</button>
+            <button type="button" class="btn btn-quiet btn-small" data-rush-preset="80">80 PTS</button>
+            <button type="button" class="btn btn-quiet btn-small" data-rush-preset="100">100 PTS</button>
+            <button type="button" class="btn btn-quiet btn-small" data-rush-preset="110">110 PTS</button>
+            <button type="button" class="btn btn-quiet btn-small" data-rush-preset="120">120 PTS</button>
+          </div>
+
+          <p class="muted small">
+            Teams reaching or crossing the target points unlock <b>ELIGIBLE</b> status in the Champion Rush Overall Standing.
+          </p>
+
+          <div class="upload-row" style="margin-top: 18px;">
+            <button type="button" class="btn btn-quiet" id="rushToNormalSetupBtn">Edit Teams &amp; Branding</button>
+            <button type="button" class="btn btn-primary" id="startRushMatch1Btn">Start Rush Match 1 →</button>
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-title">
+            <span class="title-dot green"></span>
+            <h2>Active Scoring &amp; Sync</h2>
+          </div>
+          <p class="muted small">
+            Kill value and placement points are shared with Normal Tour. Teams, logos, flags and branding are <b>separate</b> for Champion Rush — edit them in Teams &amp; Branding.
+          </p>
+          <p class="hint" id="rushRulesSummary"></p>
+        </article>
+      </div>
+    </section>
+
+    <!-- =====================================
+         CHAMPION RUSH TEAMS & BRANDING (SEPARATE FROM NORMAL TOUR)
+    ====================================== -->
+    <section class="view" id="rushBrandingView">
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">CHAMPION RUSH IDENTITY</p>
+          <h1>Rush <span>Teams &amp; Branding</span></h1>
+          <p class="muted">These teams and branding are used only in Champion Rush. Normal Tour is not affected.</p>
+        </div>
+        <span class="pill">RUSH ONLY • 12 TEAMS</span>
+      </div>
+
+      <div class="setup-grid">
+
+        <article class="panel">
+          <div class="panel-title">
+            <span class="title-dot gold"></span>
+            <h2>Rush Tournament Branding</h2>
+          </div>
+
+          <label class="field-label">
+            Tournament Name
+            <input id="rushTournamentName" value="FREE FIRE CHAMPIONSHIP">
+          </label>
+
+          <label class="field-label">
+            Stage / Subtitle
+            <input id="rushStageName" value="CHAMPION RUSH • 10 MATCHES">
+          </label>
+
+          <label class="field-label">
+            Organization Name
+            <input id="rushOrganizationName" value="YOUR ESPORTS ORGANIZATION">
+          </label>
+
+          <div class="upload-row">
+            <div class="upload-preview" id="rushTournamentLogoPreview">🔥</div>
+
+            <label class="btn btn-gold file-label">
+              Upload Tournament Logo
+              <input type="file" id="rushTournamentLogo" accept="image/*">
+            </label>
+
+            <button type="button" class="btn btn-quiet" id="clearRushTournamentLogo">Use Default</button>
+          </div>
+
+          <div class="upload-row">
+            <div class="upload-preview org-preview" id="rushOrgLogoPreview">ORG</div>
+
+            <label class="btn btn-quiet file-label">
+              Upload Organization Logo
+              <input type="file" id="rushOrgLogo" accept="image/*">
+            </label>
+
+            <button type="button" class="btn btn-quiet" id="clearRushOrgLogo">Clear</button>
+          </div>
+
+          <label class="field-label">
+            Poster Background Image (optional)
+            <input type="file" id="rushPosterBackground" accept="image/*">
+          </label>
+
+          <button type="button" class="btn btn-quiet" id="clearRushPosterBg">Remove Background</button>
+        </article>
+
+        <article class="panel">
+          <div class="panel-title">
+            <span class="title-dot green"></span>
+            <h2>Separate From Normal Tour</h2>
+          </div>
+
+          <p class="muted small">
+            Everything on this page (names, logos, flags, team photos, background) is saved only for
+            <b>Champion Rush</b>. Changing it will not change your Normal Tour tables or posters, and
+            the other way around.
+          </p>
+
+          <p class="muted small">
+            Kill value and placement points are still shared. Set the Rush target points in Rush Setup.
+          </p>
+
+          <div class="upload-row" style="margin-top: 18px;">
+            <button type="button" class="btn btn-quiet" id="rushBrandingBackBtn">← Rush Setup</button>
+            <button type="button" class="btn btn-primary" id="rushBrandingStartBtn">Start Rush Match 1 →</button>
+          </div>
+        </article>
+
+        <article class="panel teams-panel">
+          <div class="panel-title">
+            <span class="title-dot purple"></span>
+            <h2>12 Champion Rush Teams</h2>
+            <button type="button" class="btn btn-quiet btn-small" id="rushSampleTeams">Fill Sample Names</button>
+          </div>
+
+          <p class="muted small">
+            Set Rush team names, country flags, logos, and roster/team photos (Booyah team shows logo + roster photo).
+          </p>
+
+          <div class="team-editor-grid" id="rushTeamEditorGrid"></div>
+        </article>
+
+      </div>
+
+      <div class="bottom-callout">
+        <span>Changes are saved automatically in this browser.</span>
+        <button type="button" class="btn btn-primary" id="rushBrandingStartBtn2">Start Rush Match 1 →</button>
+      </div>
+    </section>
+
+    <!-- =====================================
+         PARTICIPANT TEAMS POSTER (CHAMPION RUSH)
+    ====================================== -->
+    <section class="view" id="rushParticipantsView">
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">TOURNAMENT LINE-UP</p>
+          <h1>Participant <span>Teams Poster</span></h1>
+          <p class="muted">All 12 teams with logo, flag and name. Change team names, logos and flags in Rush Teams &amp; Branding.</p>
+        </div>
+
+        <div class="export-actions">
+          <button type="button" class="btn btn-teal" id="printRushParticipantsBtn">⇩ Print / Save PDF</button>
+          <button type="button" class="btn btn-gold" id="downloadRushParticipantsPngBtn">↓ Download PNG</button>
+        </div>
+      </div>
+
+      <article class="panel pt-edit">
+        <div class="panel-title">
+          <span class="title-dot gold"></span>
+          <h2>Poster Text</h2>
+        </div>
+
+        <div class="pt-edit-grid">
+          <label class="field-label">
+            Heading
+            <input id="rushPtTitle" value="PARTICIPANT TEAMS" placeholder="e.g. GRAND FINALS">
+          </label>
+
+          <label class="field-label">
+            Date &amp; Time line (optional)
+            <input id="rushPtLine1" placeholder="e.g. SUNDAY, 20 JULY 2025 | TIME 16:00 UTC+3">
+          </label>
+
+          <label class="field-label">
+            Extra line (optional)
+            <input id="rushPtLine2" placeholder="e.g. LIVE | FREE FIRE ESPORTS CHANNELS">
+          </label>
+        </div>
+      </article>
+
+      <div class="pt-fit" id="rushPtFit">
+        <div class="pt-scale" id="rushPtScale">
+          <div class="pt-poster" id="rushParticipantsPoster"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================
+         CHAMPION RUSH 10-MATCH VIEW
+    ====================================== -->
+    <section class="view" id="rushMatchView">
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">CHAMPION RUSH • 10 MATCHES</p>
+          <h1 id="rushMatchHeading">Rush Match 1 <span>Score Input</span></h1>
+          <p class="muted">Enter finishing positions and kills for Matches 1–10. Live FFWS poster updates automatically.</p>
+        </div>
+        <span class="pill green-pill">10-MATCH RUSH</span>
+      </div>
+
+      <div class="match-layout">
+        <article class="panel score-panel">
+          <div class="panel-title">
+            <h2 id="rushScoreInputTitle">RUSH MATCH 1 SCORE INPUT</h2>
+            <button type="button" class="btn btn-quiet btn-small" id="clearRushMatchBtn">Clear Match</button>
+          </div>
+
+          <div class="score-head">
+            <span>TEAM</span>
+            <span>POSITION</span>
+            <span>KILLS</span>
+          </div>
+
+          <div id="rushScoreRows" class="score-rows"></div>
+
+          <div class="match-footer">
+            <button type="button" class="btn btn-quiet" id="prevRushMatchBtn">← Prev / Setup</button>
+            <button type="button" class="btn btn-primary" id="nextRushMatchBtn">Next Match →</button>
+          </div>
+        </article>
+
+        <article class="panel preview-panel">
+          <div class="preview-toolbar">
+            <span>● LIVE RUSH MATCH STANDING PREVIEW</span>
+            <div class="export-actions">
+              <button type="button" class="btn btn-teal" id="printRushMatchBtn">⇩ Print / Save PDF</button>
+              <button type="button" class="btn btn-gold" id="downloadRushMatchPngBtn">↓ Download PNG</button>
+            </div>
+          </div>
+
+          <div class="result-poster ffws-poster" id="rushMatchPoster">
+            <div class="ffws-header">
+              <div class="ffws-top-line" id="rushMatchPosterTop">FREE FIRE CHAMPIONSHIP</div>
+              <div class="poster-logo ffws-header-logo" id="rushMatchPosterLogo">🔥</div>
+              <div class="ffws-header-main">
+                <h2 class="ffws-main-title">RUSH STANDINGS</h2>
+                <div class="ffws-match-ribbon">
+                  <span class="ffws-ribbon-stage" id="rushMatchPosterStage">CHAMPION RUSH • 10 MATCHES</span>
+                  <span class="match-stamp" id="rushMatchStamp">MATCH 1</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="ffws-content" id="rushMatchTable"></div>
+
+            <div class="poster-foot ffws-foot">
+              <span id="rushMatchPosterName">FREE FIRE CHAMPIONSHIP</span>
+              <span id="rushMatchPosterOrg">YOUR ESPORTS ORGANIZATION</span>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- =====================================
+         CHAMPION RUSH OVERALL STANDING
+    ====================================== -->
+    <section class="view" id="rushOverallView">
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">CHAMPION RUSH LEADERBOARD (10 MATCHES)</p>
+          <h1>Champion Rush <span>Overall Standing</span></h1>
+          <p class="muted">Tracks 10-match totals, Rush eligibility target, and Champion Rush winner status.</p>
+        </div>
+
+        <div class="export-actions">
+          <button type="button" class="btn btn-teal" id="printRushOverallBtn">⇩ Print / Save PDF</button>
+          <button type="button" class="btn btn-gold" id="downloadRushOverallPngBtn">↓ Download PNG</button>
+        </div>
+      </div>
+
+      <article class="total-poster rush-total-poster" id="rushOverallPoster">
+        <div class="total-top">
+          <div class="poster-logo total-logo" id="rushTotalLogo">🔥</div>
+          <i class="total-slash"></i>
+          <strong id="rushTotalTournament">FREE FIRE CHAMPIONSHIP</strong>
+        </div>
+
+        <h2 class="total-title">CHAMPION RUSH STANDING</h2>
+        <p class="total-sub" id="rushTotalSub">CHAMPION RUSH • 10 MATCHES • TARGET 80 PTS</p>
+
+        <div class="total-body" id="rushOverallTable"></div>
+
+        <div class="total-foot">
+          <span id="rushOverallTournamentLabel">FREE FIRE CHAMPIONSHIP</span>
+          <span id="rushTotalOrg">YOUR ESPORTS ORGANIZATION</span>
+        </div>
+      </article>
+
+      <article class="panel match-summary-panel" id="rushMatchSummaryPanel">
+        <div class="panel-title">
+          <span class="title-dot gold"></span>
+          <h2>📊 10-MATCH RUSH SUMMARY</h2>
+        </div>
+        <div id="rushMatchSummary"></div>
+      </article>
+
+      <div class="bottom-callout">
+        <span>View Top 3 Winner Poster or dedicated Just Champion Poster.</span>
+        <div class="export-actions">
+          <button type="button" class="btn btn-primary" data-rush-goto="rushPodium">Top 3 Poster →</button>
+          <button type="button" class="btn btn-gold" data-rush-goto="rushChampion">🥇 Just Champion Poster →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================
+         CHAMPION RUSH TOP 3 POSTER
+    ====================================== -->
+    <section class="view" id="rushPodiumView">
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">CHAMPION RUSH PODIUM</p>
+          <h1>Rush Top 3 <span>Winner Poster</span></h1>
+          <p class="muted">Top 3 teams from the 10-match Champion Rush overall standings.</p>
+        </div>
+
+        <div class="export-actions">
+          <button type="button" class="btn btn-teal" id="printRushPodiumBtn">⇩ Print / Save PDF</button>
+          <button type="button" class="btn btn-gold" id="downloadRushPodiumPngBtn">↓ Download PNG</button>
+        </div>
+      </div>
+
+      <div class="podium-poster" id="rushPodiumPoster">
+        <div class="podium-bg"></div>
+        <div class="podium-heading">
+          <div class="poster-logo large" id="rushPodiumLogo">🔥</div>
+          <p id="rushPodiumOrg">YOUR ESPORTS ORGANIZATION PRESENTS</p>
+          <h2 id="rushPodiumTournament">FREE FIRE CHAMPIONSHIP</h2>
+          <span>CHAMPION RUSH TOP 3 WINNERS</span>
+        </div>
+        <div class="podium-cards" id="rushPodiumCards"></div>
+        <div class="podium-footer" id="rushPodiumStage">CHAMPION RUSH • 10 MATCHES</div>
+      </div>
+    </section>
+
+    <!-- =====================================
+         CHAMPION RUSH JUST CHAMPION POSTER
+    ====================================== -->
+    <section class="view" id="rushChampionView">
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">SOLO CHAMPION SPOTLIGHT</p>
+          <h1>Just <span>Champion Poster</span></h1>
+          <p class="muted">Dedicated poster showcasing only the Champion Rush overall champion.</p>
+        </div>
+
+        <div class="export-actions">
+          <button type="button" class="btn btn-teal" id="printRushChampionBtn">⇩ Print / Save PDF</button>
+          <button type="button" class="btn btn-gold" id="downloadRushChampionPngBtn">↓ Download PNG</button>
+        </div>
+      </div>
+
+      <div id="scpFit">
+        <div class="scp-scale" id="scpScale">
+          <div class="solo-champion-poster" id="rushChampionPoster">
+
+            <svg class="scp-bg" viewBox="0 0 540 675" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="scpBgGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#6a35e0"/>
+                  <stop offset="0.25" stop-color="#5a2bc8"/>
+                  <stop offset="0.62" stop-color="#4519a6"/>
+                  <stop offset="1" stop-color="#2c0f78"/>
+                </linearGradient>
+                <radialGradient id="scpGlow" cx="0.5" cy="1" r="0.6">
+                  <stop offset="0" stop-color="#ff6ad5" stop-opacity="0.55"/>
+                  <stop offset="1" stop-color="#ff6ad5" stop-opacity="0"/>
+                </radialGradient>
+              </defs>
+              <rect width="540" height="675" fill="url(#scpBgGrad)"/>
+              <rect width="540" height="675" fill="url(#scpGlow)"/>
+              <path d="M130 675 Q270 545 410 675 Z" fill="#6c3fd8" opacity="0.28"/>
+              <g fill="#8a5cf0" opacity="0.22">
+                <rect x="20" y="590" width="34" height="85"/>
+                <rect x="62" y="560" width="28" height="115"/>
+                <rect x="98" y="600" width="40" height="75"/>
+                <rect x="400" y="585" width="36" height="90"/>
+                <rect x="444" y="555" width="30" height="120"/>
+                <rect x="482" y="598" width="40" height="77"/>
+              </g>
+              <polygon points="263,470 277,470 285,640 255,640" fill="#a98bff" opacity="0.22"/>
+              <polygon points="270,420 277,470 263,470" fill="#c9b6ff" opacity="0.25"/>
+              <polygon points="0,64 96,0 120,0 0,92" fill="#7fd0ff" opacity="0.35"/>
+              <polygon points="540,36 462,0 440,0 540,66" fill="#7fd0ff" opacity="0.30"/>
+              <polygon points="392,0 432,0 300,675 258,675" fill="#ffffff" opacity="0.035"/>
+            </svg>
+
+            <div class="scp-logo" id="soloChampLogo">🔥</div>
+            <div class="scp-top-mid" id="soloChampOrg">YOUR ESPORTS ORGANIZATION</div>
+            <div class="scp-top-right">
+              <span class="scp-org-logo" id="soloChampOrgLogo"></span>
+              <span>CHAMPION RUSH</span>
+            </div>
+
+            <h2 class="scp-title">Champion</h2>
+
+            <div class="scp-tour">
+              <svg viewBox="0 0 214 66" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="scpTourGrad" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0" stop-color="#3a0f4f"/>
+                    <stop offset="1" stop-color="#1a0a3d"/>
+                  </linearGradient>
+                </defs>
+                <polygon points="24,0 214,0 214,66 0,66" fill="url(#scpTourGrad)"/>
+                <polygon points="0,66 24,0 46,0 22,66" fill="#ff5a3c"/>
+              </svg>
+              <span id="soloChampTournament">FREE FIRE CHAMPIONSHIP</span>
+            </div>
+
+            <div id="soloChampionCard"></div>
+
+            <div class="scp-stage"><span id="soloChampStage">CHAMPION RUSH • 10 MATCHES</span></div>
+
+            <div id="soloChampionStats"></div>
+
+            <div class="scp-foot">
+              <span id="soloChampFoot">CHAMPION RUSH</span>
+              <span id="soloChampFootR">TARGET 80 PTS</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p class="muted small" id="soloChampHint" style="text-align:center; margin-top:14px;"></p>
+    </section>
+
+    <!-- =====================================
+         NORMAL SETUP SECTION
+    ====================================== -->
+    <section class="view" id="setupView">
+
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">NORMAL TOURNAMENT CONFIGURATION</p>
+          <h1>Setup <span>&amp; Rules</span></h1>
+          <p class="muted">Customize your tournament identity, participating teams and scoring rules.</p>
+        </div>
+        <span class="pill">12 TEAMS / 8 MATCHES</span>
+      </div>
+
+      <div class="setup-grid">
+
+        <!-- TOURNAMENT BRANDING -->
+        <article class="panel">
+
+          <div class="panel-title">
+            <span class="title-dot gold"></span>
+            <h2>Tournament Branding</h2>
+          </div>
+
+          <label class="field-label">
+            Tournament Name
+            <input id="tournamentName" value="FREE FIRE CHAMPIONSHIP">
+          </label>
+
+          <label class="field-label">
+            Stage / Subtitle
+            <input id="stageName" value="GRAND FINALS • 8 MATCHES">
+          </label>
+
+          <label class="field-label">
+            Organization Name
+            <input id="organizationName" value="YOUR ESPORTS ORGANIZATION">
+          </label>
+
+          <div class="upload-row">
+            <div class="upload-preview" id="tournamentLogoPreview">🔥</div>
+
+            <label class="btn btn-gold file-label">
+              Upload Tournament Logo
+              <input type="file" id="tournamentLogo" accept="image/*">
+            </label>
+
+            <button type="button" class="btn btn-quiet" id="clearTournamentLogo">Use Default</button>
+          </div>
+
+          <div class="upload-row">
+            <div class="upload-preview org-preview" id="orgLogoPreview">ORG</div>
+
+            <label class="btn btn-quiet file-label">
+              Upload Organization Logo
+              <input type="file" id="orgLogo" accept="image/*">
+            </label>
+
+            <button type="button" class="btn btn-quiet" id="clearOrgLogo">Clear</button>
+          </div>
+
+          <label class="field-label">
+            Poster Background Image (optional)
+            <input type="file" id="posterBackground" accept="image/*">
+          </label>
+
+          <button type="button" class="btn btn-quiet" id="clearPosterBg">Remove Background</button>
+
+        </article>
+
+        <!-- POINT SYSTEM -->
+        <article class="panel">
+
+          <div class="panel-title">
+            <span class="title-dot green"></span>
+            <h2>Point System Rules</h2>
+            <button type="button" class="text-btn" id="standardRules">Reset Standard FF</button>
+          </div>
+
+          <p class="muted small">
+            Set the points awarded for each placement. Kill points are calculated automatically.
+          </p>
+
+          <label class="field-label">
+            Points Per Kill
+            <input type="number" id="killValue" min="0" step="0.5" value="1">
+          </label>
+
+          <div class="placement-grid" id="placementGrid"></div>
+
+          <p class="hint">
+            Default: 1st 12 • 2nd 9 • 3rd 8 • 4th 7 • 5th 6 •
+            6th 5 • 7th 4 • 8th 3 • 9th 2 • 10th 1 • 11th 0 • 12th 0
+          </p>
+
+        </article>
+
+        <!-- TEAM SETUP -->
+        <article class="panel teams-panel">
+
+          <div class="panel-title">
+            <span class="title-dot purple"></span>
+            <h2>12 Participating Teams</h2>
+            <button type="button" class="btn btn-quiet btn-small" id="sampleTeams">Fill Sample Names</button>
+          </div>
+
+          <p class="muted small">
+            Set team names, country flags, logos, and roster/team photos (Booyah team shows logo + roster photo).
+          </p>
+
+          <div class="team-editor-grid" id="teamEditorGrid"></div>
+
+        </article>
+
+      </div>
+
+      <div class="bottom-callout">
+        <span>Changes are saved automatically in this browser.</span>
+        <button type="button" class="btn btn-primary" id="startMatchBtn">Start Entering Match 1 →</button>
+      </div>
+
+    </section>
+
+    <!-- NORMAL MATCH SECTION -->
+    <section class="view" id="matchView">
+
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">MATCH SCORE MANAGEMENT</p>
+          <h1 id="matchHeading">Match 1 <span>Score Input</span></h1>
+          <p class="muted">Enter each team's finishing position and kill count. Points update automatically.</p>
+        </div>
+        <span class="pill green-pill">AUTO CALCULATION</span>
+      </div>
+
+      <div class="match-layout">
+
+        <article class="panel score-panel">
+
+          <div class="panel-title">
+            <h2 id="scoreInputTitle">MATCH 1 SCORE INPUT</h2>
+            <button type="button" class="btn btn-quiet btn-small" id="clearMatchBtn">Clear Match</button>
+          </div>
+
+          <div class="score-head">
+            <span>TEAM</span>
+            <span>POSITION</span>
+            <span>KILLS</span>
+          </div>
+
+          <div id="scoreRows" class="score-rows"></div>
+
+          <div class="match-footer">
+            <button type="button" class="btn btn-quiet" id="backSetupBtn">← Team Setup</button>
+            <button type="button" class="btn btn-primary" id="nextMatchBtn">Next Match →</button>
+          </div>
+
+        </article>
+
+        <article class="panel preview-panel">
+
+          <div class="preview-toolbar">
+            <span>● LIVE MATCH STANDING PREVIEW</span>
+
+            <div class="export-actions">
+              <button type="button" class="btn btn-teal" id="printMatchBtn">⇩ Print / Save PDF</button>
+              <button type="button" class="btn btn-gold" id="downloadMatchPngBtn">↓ Download PNG</button>
+            </div>
+          </div>
+
+          <div class="result-poster ffws-poster" id="matchPoster">
+
+            <div class="ffws-header">
+              <div class="ffws-top-line" id="matchPosterTop">FREE FIRE CHAMPIONSHIP</div>
+              <div class="poster-logo ffws-header-logo" id="matchPosterLogo">🔥</div>
+              <div class="ffws-header-main">
+                <h2 class="ffws-main-title">GAME STANDINGS</h2>
+                <div class="ffws-match-ribbon">
+                  <span class="ffws-ribbon-stage" id="matchPosterStage">GRAND FINALS • 8 MATCHES</span>
+                  <span class="match-stamp" id="matchStamp">MATCH 1</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="ffws-content" id="matchTable"></div>
+
+            <div class="poster-foot ffws-foot">
+              <span id="matchPosterName">FREE FIRE CHAMPIONSHIP</span>
+              <span id="matchPosterOrg">YOUR ESPORTS ORGANIZATION</span>
+            </div>
+
+          </div>
+
+        </article>
+
+      </div>
+
+    </section>
+
+    <!-- =====================================
+         PARTICIPANT TEAMS POSTER (NORMAL TOUR)
+    ====================================== -->
+    <section class="view" id="participantsView">
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">TOURNAMENT LINE-UP</p>
+          <h1>Participant <span>Teams Poster</span></h1>
+          <p class="muted">All 12 teams with logo, flag and name. Change team names, logos and flags in Setup &amp; Rules.</p>
+        </div>
+
+        <div class="export-actions">
+          <button type="button" class="btn btn-teal" id="printParticipantsBtn">⇩ Print / Save PDF</button>
+          <button type="button" class="btn btn-gold" id="downloadParticipantsPngBtn">↓ Download PNG</button>
+        </div>
+      </div>
+
+      <article class="panel pt-edit">
+        <div class="panel-title">
+          <span class="title-dot gold"></span>
+          <h2>Poster Text</h2>
+        </div>
+
+        <div class="pt-edit-grid">
+          <label class="field-label">
+            Heading
+            <input id="ptTitle" value="PARTICIPANT TEAMS" placeholder="e.g. GRAND FINALS">
+          </label>
+
+          <label class="field-label">
+            Date &amp; Time line (optional)
+            <input id="ptLine1" placeholder="e.g. SUNDAY, 20 JULY 2025 | TIME 16:00 UTC+3">
+          </label>
+
+          <label class="field-label">
+            Extra line (optional)
+            <input id="ptLine2" placeholder="e.g. LIVE | FREE FIRE ESPORTS CHANNELS">
+          </label>
+        </div>
+      </article>
+
+      <div class="pt-fit" id="ptFit">
+        <div class="pt-scale" id="ptScale">
+          <div class="pt-poster" id="participantsPoster"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- NORMAL OVERALL STANDING -->
+    <section class="view" id="overallView">
+
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">TOURNAMENT LEADERBOARD</p>
+          <h1>Final Overall <span>Standing</span></h1>
+          <p class="muted">Eight match totals, kills, subtotal and final rank are calculated automatically.</p>
+        </div>
+
+        <div class="export-actions">
+          <button type="button" class="btn btn-teal" id="printOverallBtn">⇩ Print / Save PDF</button>
+          <button type="button" class="btn btn-gold" id="downloadOverallPngBtn">↓ Download PNG</button>
+        </div>
+      </div>
+
+      <article class="total-poster" id="overallPoster">
+
+        <div class="total-top">
+          <div class="poster-logo total-logo" id="totalLogo">🔥</div>
+          <i class="total-slash"></i>
+          <strong id="totalTournament">FREE FIRE CHAMPIONSHIP</strong>
+        </div>
+
+        <h2 class="total-title">FINAL OVERALL STANDING</h2>
+        <p class="total-sub" id="totalSub">GRAND FINALS • 8 MATCHES</p>
+
+        <div class="total-body" id="overallTable"></div>
+
+        <div class="total-foot">
+          <span id="overallTournamentLabel">FREE FIRE CHAMPIONSHIP</span>
+          <span id="totalOrg">YOUR ESPORTS ORGANIZATION</span>
+        </div>
+
+      </article>
+
+      <article class="panel match-summary-panel" id="matchSummaryPanel">
+
+        <div class="panel-title">
+          <span class="title-dot gold"></span>
+          <h2>📊 MATCH SUMMARY</h2>
+        </div>
+
+        <div id="matchSummary"></div>
+
+      </article>
+
+      <div class="bottom-callout">
+        <span>Overall totals use all entered match scores.</span>
+        <button type="button" class="btn btn-primary" data-goto="podium">Generate Top 3 Posters →</button>
+      </div>
+
+    </section>
+
+    <!-- NORMAL TOP 3 WINNER POSTER -->
+    <section class="view" id="podiumView">
+
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">CHAMPIONSHIP WINNERS</p>
+          <h1>Top 3 <span>Winner Posters</span></h1>
+          <p class="muted">The top three teams are selected automatically from the overall standings.</p>
+        </div>
+
+        <div class="export-actions">
+          <button type="button" class="btn btn-teal" id="printPodiumBtn">⇩ Print / Save PDF</button>
+          <button type="button" class="btn btn-gold" id="downloadPodiumPngBtn">↓ Download PNG</button>
+        </div>
+      </div>
+
+      <div class="podium-poster" id="podiumPoster">
+
+        <div class="podium-bg"></div>
+
+        <div class="podium-heading">
+
+          <div class="poster-logo large" id="podiumLogo">🔥</div>
+
+          <p id="podiumOrg">YOUR ESPORTS ORGANIZATION PRESENTS</p>
+          <h2 id="podiumTournament">FREE FIRE CHAMPIONSHIP</h2>
+          <span>OFFICIAL TOURNAMENT WINNERS</span>
+
+        </div>
+
+        <div class="podium-cards" id="podiumCards"></div>
+
+        <div class="podium-footer" id="podiumStage">GRAND FINALS • 8 MATCHES</div>
+
+      </div>
+
+      <p class="hint center">
+        Team logos and flags are shared automatically across standings and posters.
+      </p>
+
+    </section>
+
+  </main>
+
+  <!-- FOOTER -->
+  <!-- login / admin pop-up -->
+  <div class="auth-overlay" id="authOverlay" hidden>
+    <form class="panel auth-card" id="authForm" autocomplete="off">
+      <h3 id="authTitle"></h3>
+      <p class="muted small" id="authSub"></p>
+
+      <div id="authFields"></div>
+
+      <p class="auth-error" id="authError" role="alert"></p>
+
+      <div class="auth-actions">
+        <button type="button" class="btn btn-quiet" id="authCancel">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="authSubmit">Continue</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- =====================================
+       WEBSITE FOOTER (fixed - NOT connected to tournament data)
+       Reset All / Backup / Restore never change this footer.
+       To change the text, edit it right here in this file.
+  ====================================== -->
+  <footer class="site-footer ft">
+    <div class="ft-inner">
+
+      <div class="ft-left">
+        <img class="ft-orglogo" src="com.jpg" alt="">
+        <div class="ft-left-text">
+          <div class="ft-org-name">THE BLOODLINE ESPORTS</div>
+          <div class="ft-tagline">BLOOD IS LOYALTY</div>
+        </div>
+      </div>
+
+      <div class="ft-center">© THE BLOODLINE. ALL RIGHT RESERVED</div>
+
+      <div class="ft-right">
+        <!-- Developer logo: put your file next to index.html and name it developer.png (or change src) -->
+        <img class="ft-dev-logo" src="dev.jpg" alt="" onerror="this.style.display='none'">
+        <div class="ft-dev-text">
+          <div class="ft-dev-label">DEVELOPED BY:</div>
+          <!-- CHANGE THE DEVELOPER NAME BELOW -->
+          <div class="ft-dev-name">ABDULLAH AL KOWSER ASHIK</div>
+        </div>
+      </div>
+
+    </div>
+  </footer>
+
+  <!-- PNG DOWNLOAD LIBRARY -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+  <!-- MAIN JAVASCRIPT -->
+  <script src="app.js?v=2026-12-12.3"></script>
+
+</body>
+</html>
