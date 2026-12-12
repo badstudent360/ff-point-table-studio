@@ -1134,18 +1134,18 @@ function buildFfwsBoardHtml(matchIndex, pool) {
   const rows = matchStandings(matchIndex, pool);
 
   const booyahRow = rows.find(r => Number(r.position) === 1) || null;
-  const rest = booyahRow ? rows.filter(r => r !== booyahRow) : rows;
-  const firstRank = booyahRow ? 2 : 1;
-
   const firstHtml = booyahCardHtml(booyahRow);
 
-  const restHtml = rest
+  const restHtml = rows
     .map((row, idx) => {
-      const rankNum = idx + firstRank;
+      const rankNum = idx + 1;
+      const posNum = Number(row.position);
+      const rankLabel = posNum >= 1 && posNum <= 12 ? ordinal(posNum).toUpperCase() : ordinal(rankNum).toUpperCase();
+
       return `
-        <div class="ffws-row">
+        <div class="ffws-row ${posNum === 1 ? "is-booyah" : ""}">
           <div class="ffws-team-strip">
-            <span class="ffws-rank">${ordinal(rankNum).toUpperCase()}</span>
+            <span class="ffws-rank">${rankLabel}</span>
             ${flagBadge(row.team.country)}
             ${
               row.team.logo
@@ -2057,6 +2057,7 @@ async function downloadPNG(elementId, fileName) {
       logging: false,
       onclone: doc => {
         doc.body.classList.add("no-anim");
+        doc.querySelectorAll(".electric-bolt-layer").forEach(el => el.remove());
 
         doc.querySelectorAll(".scp-scale, .pt-scale").forEach(el => { el.style.transform = "none"; });
         doc.querySelectorAll("#scpFit, .pt-fit").forEach(el => { el.style.height = "auto"; });
