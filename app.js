@@ -68,6 +68,63 @@ const META_KEY = "ffpts:meta";      // { "1": { name, logo }, ... }  names + log
 const TS_KEY = "ffpts:ts";          // { "1": lastSavedMs, ... }
 const ACTIVE_KEY = "ffpts:active";  // last opened slot number
 
+const SHEET_API_URL =
+  "https://script.google.com/macros/s/AKfycbxJDG1gUYmGdSvV47OvW8y_dDBNYHqR17TvObS8FpKJLgmdgJ1rsp-oH-4w-zXSSrdr1g/exec";
+
+const slotUpdatedAtMap = {};
+const remoteSlotCache = {};
+
+async function callSheetApi(payload) {
+  const res = await fetch(SHEET_API_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify(payload)
+  });
+
+  const data = await res.json();
+  if (!res.ok) {
+    return { ok: false, error: data?.error || `HTTP ${res.status}` };
+  }
+  return data;
+}
+
+async function fetchRemoteSlot(slotNum, force = false) {
+  const n = Number(slotNum);
+  if (!Number.isInteger(n) || n < 1 || n > SLOT_COUNT) return null;
+  if (!force && remoteSlotCache[n]) return remoteSlotCache[n];
+
+  const token = readSessionToken();
+  if (!token) return null;
+
+  const res = await callSheetApi({
+    action: "loadSlot",
+    actor: token,
+    slot: n
+  });
+
+  if (res?.ok) {
+    const entry = {
+      slot: n,
+      name: String(res.name || ""),
+      updatedAt: Number(res.updatedAt || 0),
+      state: res.state || null
+    };
+    remoteSlotCache[n] = entry;
+    slotUpdatedAtMap[n] = entry.updatedAt;
+    return entry;
+  }
+
+  return null;
+}
+
+async function syncAllSlotsFromSheet() {
+  for (let n = 1; n <= SLOT_COUNT; n++) {
+    if (canOpenTournament(n)) {
+      await fetchRemoteSlot(n, true);
+    }
+  }
+}
+
 let currentSlot = null;             // slot that is open right now (1..5)
 
 function slotKey(n) {
@@ -213,8 +270,6 @@ function normalizeState(data) {
   result.matches = normalizeMatchesArray(data.matches, 8);
   result.rushMatches = normalizeMatchesArray(data.rushMatches, 10);
 
-  // Champion Rush own branding + teams.
-  // Old saves (no data.rush): copy names/country/text only (no images) so nothing starts empty.
   const rb = base.rush;
   const rushSrc =
     data.rush && typeof data.rush === "object"
@@ -260,6 +315,18 @@ function normalizeState(data) {
 
 function load() {
   const key = currentStorageKey();
+  const cached = currentSlot ? remoteSlotCache[currentSlot] : null;
+
+  if (cached && cached.state) {
+    state = normalizeState(cached.state);
+    slotUpdatedAtMap[currentSlot] = Number(cached.updatedAt || 0);
+    if (key) {
+      try {
+        localStorage.setItem(key, JSON.stringify(state));
+      } catch (e) {}
+    }
+    return;
+  }
 
   if (!key) {
     state = defaultState();
@@ -275,48 +342,108 @@ function load() {
   }
 }
 
+async function loadFromSheet(slotNum) {
+  const n = Number(slotNum || currentSlot);
+  if (!n) return false;
+  const entry = await fetchRemoteSlot(n, true);
+  if (!entry) return false;
+
+  if (entry.state) {
+    state = normalizeState(entry.state);
+    if (currentStorageKey()) {
+      try {
+        localStorage.setItem(currentStorageKey(), JSON.stringify(state));
+      } catch (e) {}
+    }
+  } else {
+    state = defaultState();
+  }
+
+  slotUpdatedAtMap[n] = Number(entry.updatedAt || 0);
+  if (entry.name) {
+    slotMeta[String(n)] = { ...(slotMeta[String(n)] || {}), name: entry.name };
+    saveSlotMeta();
+  }
+  return true;
+}
+
 function save() {
   clearTimeout(saveTimer);
   saveTimer = null;
 
-  // no tournament open (picker screen): nothing to save
   if (!currentSlot) return false;
 
+  const slotNum = Number(currentSlot);
+  const key = currentStorageKey();
+
   try {
-    localStorage.setItem(currentStorageKey(), JSON.stringify(state));
-    touchSlotTimestamp(currentSlot);
+    localStorage.setItem(key, JSON.stringify(state));
+    touchSlotTimestamp(slotNum);
     broadcastStateUpdate();
-
     storageWarned = false;
-
-    if ($("saveState")) {
-      $("saveState").textContent = "● AUTO-SAVED";
-
-      setTimeout(() => {
-        if ($("saveState")) {
-          $("saveState").textContent = "● LOCAL AUTO-SAVE";
-        }
-      }, 900);
-    }
-
-    return true;
   } catch (error) {
-    console.error("Could not save data:", error);
-
-    if ($("saveState")) {
-      $("saveState").textContent = "● SAVE FAILED";
-    }
-
-    if (!storageWarned) {
-      storageWarned = true;
-      alert(
-        "Browser storage is full, so your latest changes could not be saved.\n\n" +
-        "Please click Backup to download your data, and use smaller images."
-      );
-    }
-
-    return false;
+    console.warn("Local storage warning:", error);
   }
+
+  const token = readSessionToken();
+  if (!token) {
+    if ($("saveState")) $("saveState").textContent = "● LOCAL AUTO-SAVE";
+    return true;
+  }
+
+  if ($("saveState")) $("saveState").textContent = "● SAVING...";
+
+  const payload = {
+    action: "saveSlot",
+    actor: token,
+    slot: slotNum,
+    name: String(slotMeta[String(slotNum)]?.name || state.tournamentName || ""),
+    state: state
+  };
+
+  if (slotUpdatedAtMap[slotNum] !== undefined) {
+    payload.expectedUpdatedAt = Number(slotUpdatedAtMap[slotNum]);
+  }
+
+  callSheetApi(payload)
+    .then(res => {
+      if (res?.ok) {
+        const nextTs = Number(res.updatedAt || Date.now());
+        slotUpdatedAtMap[slotNum] = nextTs;
+        remoteSlotCache[slotNum] = {
+          slot: slotNum,
+          name: payload.name,
+          updatedAt: nextTs,
+          state: JSON.parse(JSON.stringify(state))
+        };
+        if ($("saveState")) {
+          $("saveState").textContent = "● AUTO-SAVED";
+          setTimeout(() => {
+            if ($("saveState")) $("saveState").textContent = "● LOCAL AUTO-SAVE";
+          }, 900);
+        }
+      } else if (res?.conflict) {
+        if ($("saveState")) $("saveState").textContent = "● CONFLICT";
+        showToast(res.error || "Updated by another account. Reloading latest data...");
+        loadFromSheet(slotNum).then(() => renderAll());
+      } else {
+        if ($("saveState")) $("saveState").textContent = "● SAVE FAILED";
+        showToast(res?.error || "Could not save to Google Sheet.");
+      }
+    })
+    .catch(err => {
+      console.error("Could not save data:", err);
+      if ($("saveState")) $("saveState").textContent = "● SAVE FAILED";
+      if (!storageWarned) {
+        storageWarned = true;
+        alert(
+          "Could not sync your latest changes to Google Sheet.\n\n" +
+          "Please click Backup to download your data, and use smaller images."
+        );
+      }
+    });
+
+  return true;
 }
 
 function saveSoon() {
@@ -389,7 +516,6 @@ function pointsFor(row) {
   };
 }
 
-/* Rush matches use the Rush team list; normal matches use the normal team list */
 function teamsForPool(pool) {
   return pool === state.rushMatches ? state.rush.teams : state.teams;
 }
@@ -502,12 +628,6 @@ function overallStandings(pool = state.matches) {
     );
 }
 
-/* Champion Rush Standings:
-   - Iterates through matches 1 -> 10 sequentially
-   - A team becomes rushEligible once its running total >= rushTargetPoints
-   - Booyah before reaching target does NOT qualify for Rush Champion
-   - First ELIGIBLE team to win BOOYAH! (1st position) after reaching target becomes Champion
-*/
 function rushOverallStandings() {
   const target = Math.max(1, Number(state.rushTargetPoints) || 80);
 
@@ -755,7 +875,6 @@ function applyPosterBackground() {
     }
   };
 
-  // Normal tour posters use normal background, Rush posters use Rush background
   apply($("podiumPoster"), $("matchPoster"), state.posterBackground);
   apply($("rushPodiumPoster"), $("rushMatchPoster"), state.rush.posterBackground);
 }
@@ -1678,7 +1797,6 @@ function renderParticipantsPoster(mode) {
   const poster = $(posterId);
   if (!poster) return;
 
-  // Title: split into two lines when it has 2+ words (like "GRAND / FINALS")
   const title = (cfg.title || "").trim() || "PARTICIPANT TEAMS";
   const words = title.split(/\s+/);
   const lines = words.length > 1
@@ -1836,8 +1954,6 @@ function renderRushChampion() {
     </div>
   `;
 
-  // Photo is drawn as an SVG <image> clipped to an angled shape (cut top corners),
-  // inside a gold angled frame. No background-colour masks needed.
   const photoBlock = (photoSrc, overlayHtml = "", overlayClass = "") => {
     const src = photoSrc ? escapeHtml(photoSrc) : "";
 
@@ -1899,8 +2015,6 @@ function renderRushChampion() {
   };
 
   if (!champion) {
-    // No scores yet: preview the first Rush team that has a photo/logo,
-    // so the poster layout shows real team pic + logo + name.
     const preview =
       r.teams.find(t => t.photo || t.logo) || r.teams[0];
 
@@ -2067,7 +2181,6 @@ async function downloadPNG(elementId, fileName) {
       onclone: doc => {
         doc.body.classList.add("no-anim");
 
-        // champion poster is scaled on small screens: export at full 540px size
         doc.querySelectorAll(".scp-scale, .pt-scale").forEach(el => { el.style.transform = "none"; });
         doc.querySelectorAll("#scpFit, .pt-fit").forEach(el => { el.style.height = "auto"; });
       }
@@ -2152,7 +2265,6 @@ function bindRushBrandingEvents() {
     renderOverallIfVisible();
   };
 
-  // Text fields
   [
     ["rushTournamentName", "tournamentName"],
     ["rushStageName", "stageName"],
@@ -2166,7 +2278,6 @@ function bindRushBrandingEvents() {
     });
   });
 
-  // Logos + background
   $("rushTournamentLogo")?.addEventListener("change", event => {
     const file = event.target.files[0];
     event.target.value = "";
@@ -2226,7 +2337,6 @@ function bindRushBrandingEvents() {
     applyPosterBackground();
   });
 
-  // Sample names
   $("rushSampleTeams")?.addEventListener("click", () => {
     state.rush.teams.forEach((team, i) => {
       team.name = SAMPLE_NAMES[i] || team.name;
@@ -2237,7 +2347,6 @@ function bindRushBrandingEvents() {
     refreshRush();
   });
 
-  // Rush team names
   $("rushTeamEditorGrid")?.addEventListener("input", event => {
     if (event.target.dataset.teamName !== undefined) {
       const index = Number(event.target.dataset.teamName);
@@ -2249,7 +2358,6 @@ function bindRushBrandingEvents() {
     }
   });
 
-  // Rush team country, logo & photo
   $("rushTeamEditorGrid")?.addEventListener("change", event => {
     const el = event.target;
 
@@ -2293,7 +2401,6 @@ function bindRushBrandingEvents() {
     }
   });
 
-  // Page buttons
   $("rushBrandingBackBtn")?.addEventListener("click", () => setView("rushSetup"));
   ["rushBrandingStartBtn", "rushBrandingStartBtn2"].forEach(id => {
     $(id)?.addEventListener("click", () => setView("rushMatch", 0));
@@ -2305,24 +2412,20 @@ function bindEvents() {
   bindRushBrandingEvents();
   bindParticipantsEvents();
 
-  // Home Sidebar Tabs
   document.querySelectorAll("[data-home-tab]").forEach(button => {
     button.addEventListener("click", () => {
       setHomeTab(button.dataset.homeTab);
     });
   });
 
-  // Enter Normal Tour Setup from Home
   $("enterNormalTourBtn")?.addEventListener("click", () => {
     setView("setup");
   });
 
-  // Open Champion Rush Setup (10 Matches)
   $("startRushInNormalBtn")?.addEventListener("click", () => {
     setView("rushSetup");
   });
 
-  // Rush now has its own Teams & Branding page (separate from Normal Tour)
   $("rushToNormalSetupBtn")?.addEventListener("click", () => {
     setView("rushBranding");
   });
@@ -2331,7 +2434,6 @@ function bindEvents() {
     setView("rushMatch", 0);
   });
 
-  // Champion Rush target points sync (input + step buttons + presets)
   function updateRushTargetPoints(newVal) {
     const val = Math.max(1, Math.round(Number(newVal) || 1));
     state.rushTargetPoints = val;
@@ -2372,19 +2474,16 @@ function bindEvents() {
     });
   });
 
-  // Home buttons
   $("homeTopBtn")?.addEventListener("click", () => setView("home"));
   $("backToHomeNav")?.addEventListener("click", () => setView("home"));
   $("backToHomeRushNav")?.addEventListener("click", () => setView("home"));
 
-  // Normal Nav
   document.querySelectorAll(".nav-btn[data-view]").forEach(button => {
     button.addEventListener("click", () => {
       setView(button.dataset.view, button.dataset.match);
     });
   });
 
-  // Rush Nav
   document.querySelectorAll(".nav-btn[data-rush-view]").forEach(button => {
     button.addEventListener("click", () => {
       setView(button.dataset.rushView, button.dataset.rushMatch);
@@ -2403,7 +2502,6 @@ function bindEvents() {
     });
   });
 
-  // Tournament information
   ["tournamentName", "stageName", "organizationName"].forEach(id => {
     if (!$(id)) return;
 
@@ -2417,7 +2515,6 @@ function bindEvents() {
     });
   });
 
-  // Kill points
   $("killValue")?.addEventListener("input", event => {
     state.killValue = Math.max(0, Number(event.target.value) || 0);
 
@@ -2428,7 +2525,6 @@ function bindEvents() {
     renderOverallIfVisible();
   });
 
-  // Placement points
   $("placementGrid")?.addEventListener("input", event => {
     if (event.target.dataset.placement !== undefined) {
       const index = Number(event.target.dataset.placement);
@@ -2443,7 +2539,6 @@ function bindEvents() {
     }
   });
 
-  // Team names
   $("teamEditorGrid")?.addEventListener("input", event => {
     if (event.target.dataset.teamName !== undefined) {
       const index = Number(event.target.dataset.teamName);
@@ -2457,7 +2552,6 @@ function bindEvents() {
     }
   });
 
-  // Team country, logo & photo
   $("teamEditorGrid")?.addEventListener("change", event => {
     const el = event.target;
 
@@ -2507,7 +2601,6 @@ function bindEvents() {
     }
   });
 
-  // Normal match position & kills
   $("scoreRows")?.addEventListener("change", event => {
     if (event.target.dataset.position !== undefined) {
       const index = Number(event.target.dataset.position);
@@ -2543,7 +2636,6 @@ function bindEvents() {
     }
   });
 
-  // Rush 10-match position & kills
   $("rushScoreRows")?.addEventListener("change", event => {
     if (event.target.dataset.rushPosition !== undefined) {
       const index = Number(event.target.dataset.rushPosition);
@@ -2579,7 +2671,6 @@ function bindEvents() {
     }
   });
 
-  // Branding uploads & clear buttons
   $("tournamentLogo")?.addEventListener("change", event => {
     const file = event.target.files[0];
     event.target.value = "";
@@ -2625,7 +2716,7 @@ function bindEvents() {
     applyPosterBackground();
   });
 
- document.querySelector(".brand")?.addEventListener("click", event => {
+  document.querySelector(".brand")?.addEventListener("click", event => {
     event.preventDefault();
     if (!isLoggedIn()) return;
     setView("home");
@@ -2648,7 +2739,6 @@ function bindEvents() {
     renderBranding();
   });
 
-  // Standard rules
   $("standardRules")?.addEventListener("click", () => {
     state.placement = [...DEFAULT_PLACEMENT];
     state.killValue = 1;
@@ -2663,7 +2753,6 @@ function bindEvents() {
     renderOverallIfVisible();
   });
 
-  // Sample teams
   $("sampleTeams")?.addEventListener("click", () => {
     state.teams.forEach((team, i) => {
       team.name = SAMPLE_NAMES[i] || team.name;
@@ -2676,7 +2765,6 @@ function bindEvents() {
     renderOverallIfVisible();
   });
 
-  // Normal match navigation
   $("startMatchBtn")?.addEventListener("click", () => setView("match", 0));
   $("backSetupBtn")?.addEventListener("click", () => setView("setup"));
   $("nextMatchBtn")?.addEventListener("click", () => {
@@ -2687,7 +2775,6 @@ function bindEvents() {
     }
   });
 
-  // Rush 10-match navigation
   $("prevRushMatchBtn")?.addEventListener("click", () => {
     if (currentRushMatch > 0) {
       setView("rushMatch", currentRushMatch - 1);
@@ -2704,7 +2791,6 @@ function bindEvents() {
     }
   });
 
-  // Clear current normal match
   $("clearMatchBtn")?.addEventListener("click", () => {
     if (!confirm(`Clear Match ${currentMatch + 1} scores?`)) return;
 
@@ -2714,7 +2800,6 @@ function bindEvents() {
     renderOverallIfVisible();
   });
 
-  // Clear current rush match
   $("clearRushMatchBtn")?.addEventListener("click", () => {
     if (!confirm(`Clear Rush Match ${currentRushMatch + 1} scores?`)) return;
 
@@ -2724,7 +2809,6 @@ function bindEvents() {
     renderOverallIfVisible();
   });
 
-  // Print buttons (Normal + Rush)
   $("printMatchBtn")?.addEventListener("click", () => printView("matchView"));
   $("printOverallBtn")?.addEventListener("click", () => {
     renderOverall();
@@ -2749,7 +2833,6 @@ function bindEvents() {
     printView("rushChampionView");
   });
 
-  // PNG download buttons (Normal + Rush)
   $("downloadMatchPngBtn")?.addEventListener("click", () => {
     downloadPNG("matchPoster", `Match-${currentMatch + 1}-Standing.png`);
   });
@@ -2783,7 +2866,6 @@ function bindEvents() {
     downloadPNG("rushChampionPoster", "Champion-Rush-Champion.png");
   });
 
-  // Backup
   $("backupBtn")?.addEventListener("click", () => {
     const blob = new Blob(
       [JSON.stringify(state, null, 2)],
@@ -2796,7 +2878,6 @@ function bindEvents() {
     downloadBlob(blob, `ff-tournament-${currentSlot || 0}-${slug}-backup.json`);
   });
 
-  // Restore
   $("restoreInput")?.addEventListener("change", event => {
     const file = event.target.files[0];
     if (!file) return;
@@ -2823,7 +2904,6 @@ function bindEvents() {
     reader.readAsText(file);
   });
 
-  // Reset EVERYTHING
   $("resetBtn")?.addEventListener("click", () => {
     if (!currentSlot) return;
 
@@ -2948,7 +3028,6 @@ function applyLiveHashMode() {
     setView(config.view, matchIdx);
     requestAnimationFrame(syncLightningOverlays);
   }
-
 }
 
 function refreshFromExternalUpdate() {
@@ -2984,7 +3063,6 @@ function broadcastStateUpdate() {
 if (liveChannel) {
   liveChannel.onmessage = event => {
     if (event?.data?.type === "STATE_UPDATED") {
-      // only follow updates of the tournament that is open in THIS window
       if (!currentSlot || event.data.slot !== currentSlot) return;
 
       if (typeof event.data.currentMatch === "number") {
@@ -3021,7 +3099,6 @@ window.addEventListener("storage", event => {
 });
 
 function getLiveUrl(hashKey) {
-  // live windows must know which tournament to show
   const url = new URL(window.location.href);
   url.hash = "";
   if (currentSlot) url.searchParams.set("t", String(currentSlot));
@@ -3086,20 +3163,6 @@ function openLivePopup(hashKey) {
 
 /* =====================================
    ACCOUNTS: LOGIN, ROLES AND ADMIN PANEL
-
-   Roles
-   - Main Admin : JIN-WOO (default). Can do everything.
-   - Co-Admin   : up to 3, made / removed ONLY by the Main Admin. Sees the Admin Panel
-                  (read-only overview) and every tournament.
-   - Member     : sees only the tournaments the Main Admin gave to them. No Admin Panel.
-
-   There is no sign-up and no "forgot password": only the Main Admin creates accounts and
-   changes their ID / password.
-
-   BACKEND
-   All account work goes through the AuthBackend object below. Today it keeps accounts in this
-   browser (localStorage). To use a Google Sheet later, replace the methods of AuthBackend with
-   calls to your Google Apps Script web app - the rest of the app does not need to change.
 ===================================== */
 
 const ROLE_MAIN = "main";
@@ -3115,9 +3178,9 @@ const DEFAULT_MAIN_ADMIN = {
   password: "10122394"
 };
 
-let sessionUser = null;   // { id, role, tours, ver }  (the person who is logged in)
-let pendingSlot = null;   // tournament requested by a ?t= link, opened after login
-let loginMode = "login";  // "login" | "setup"
+let sessionUser = null;
+let pendingSlot = null;
+let loginMode = "login";
 
 const sha256Encoder = new TextEncoder();
 const SHA256_K = new Uint32Array([
@@ -3131,7 +3194,6 @@ const SHA256_K = new Uint32Array([
   0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
 ]);
 
-/* Small pure-JS SHA-256 (works on http:// and file:// where crypto.subtle is missing) */
 function sha256Hex(message) {
   const bytes = sha256Encoder.encode(message);
   const length = bytes.length;
@@ -3307,7 +3369,6 @@ function closeAuthModal() {
   authModal = null;
 }
 
-
 function roleLabel(role) {
   return role === ROLE_MAIN ? "Main Admin" : role === ROLE_CO ? "Co-Admin" : "Member";
 }
@@ -3339,74 +3400,14 @@ function cleanTours(list) {
   return Array.from(seen).sort((a, b) => a - b);
 }
 
-/* ---------- AuthBackend (local browser version) ---------- */
+/* ---------- AuthBackend (Google Sheets Web App version) ---------- */
 
 const AuthBackend = {
-  name: "local-browser",
+  name: "google-sheets",
   KEY: "ffpts:users",
 
-  read() {
-    const data = readJson(this.KEY, null);
-    return Array.isArray(data?.users) ? data.users : [];
-  },
-
-  write(users) {
-    try {
-      localStorage.setItem(this.KEY, JSON.stringify({ users }));
-      return true;
-    } catch (error) {
-      return false;
-    }
-  },
-
-  pub(user) {
-    return { id: user.id, role: user.role, tours: cleanTours(user.tours), ver: user.ver };
-  },
-
-  find(users, id) {
-    const wanted = String(id).trim().toLowerCase();
-    return users.findIndex(user => user.id.toLowerCase() === wanted);
-  },
-
-  /* the person who asks must be the real, current Main Admin */
-  actorIsMain(users, actor) {
-    const stored = users.find(user => user.id === actor?.id);
-    return Boolean(stored && stored.ver === actor.ver && stored.role === ROLE_MAIN);
-  },
-
   async init() {
-    // convert the older "login per tournament" settings into accounts (once)
-    if (!this.read().length) {
-      const old = readJson("ffpts:auth", null);
-      if (old?.admin?.hash) {
-        const users = [{ ...old.admin, role: ROLE_MAIN, tours: [], ver: old.admin.ver || 1 }];
-
-        Object.entries(old.slots || {}).forEach(([slot, credential]) => {
-          if (!credential?.hash || this.find(users, credential.id) !== -1) return;
-          users.push({ ...credential, role: ROLE_MEMBER, tours: cleanTours([slot]), ver: credential.ver || 1 });
-        });
-
-        this.write(users);
-      }
-    }
-
-    // Ensure default Main Admin (JIN-WOO) exists if no Main Admin is present
-    const currentUsers = this.read();
-    if (!currentUsers.some(user => user.role === ROLE_MAIN)) {
-      const defaultId = String(DEFAULT_MAIN_ADMIN.id || "JIN-WOO").trim();
-      const defaultPass = String(DEFAULT_MAIN_ADMIN.password || "10122394");
-
-      if (ID_PATTERN.test(defaultId) && defaultPass.length >= 6) {
-        const mainUser = {
-          ...makeCredential(defaultId, defaultPass),
-          role: ROLE_MAIN,
-          tours: []
-        };
-
-        const filtered = currentUsers.filter(u => u.id.toLowerCase() !== defaultId.toLowerCase());
-        this.write([mainUser, ...filtered]);
-      }
-    }
+    return true;
   },
 
   async needsSetup() {
@@ -3414,156 +3415,99 @@ const AuthBackend = {
   },
 
   async setupMainAdmin() {
-    return { ok: false, error: "Main Admin setup is disabled." };
+    return { ok: false, error: "Main Admin is initialized via Apps Script." };
   },
 
   async login(id, password) {
-    const users = this.read();
-    const user = users[this.find(users, id)];
+    const res = await callSheetApi({
+      action: "login",
+      id: String(id || "").trim(),
+      password: String(password || "")
+    });
 
-    if (!user || !checkCredential(user, id, password)) {
-      return { ok: false, error: "Wrong ID or password." };
+    if (res?.ok && res.token) {
+      writeSessionToken(res.token);
     }
-
-    return { ok: true, user: this.pub(user) };
+    return res;
   },
 
   async restore(token) {
-    const users = this.read();
-    const user = users.find(u => u.id === token?.id);
+    const activeToken = token || readSessionToken();
+    if (!activeToken || !activeToken.sig) return null;
 
-    return user && user.ver === token.ver ? this.pub(user) : null;
+    const res = await callSheetApi({
+      action: "restore",
+      token: activeToken
+    });
+
+    if (!res?.ok || !res.user) {
+      writeSessionToken(null);
+      return null;
+    }
+
+    if (res.token) {
+      writeSessionToken(res.token);
+    }
+    return res.user;
   },
 
   async listUsers() {
-    return this.read().map(user => this.pub(user));
+    const token = readSessionToken();
+    if (!token) return [];
+    const res = await callSheetApi({
+      action: "listUsers",
+      actor: token
+    });
+    return res?.ok && Array.isArray(res.users) ? res.users : [];
   },
 
   async createUser(actor, { id, password, role, tours }) {
-    const users = this.read();
-
-    if (!this.actorIsMain(users, actor)) return { ok: false, error: "Only the Main Admin can create accounts." };
-    if (role !== ROLE_CO && role !== ROLE_MEMBER) return { ok: false, error: "Wrong role." };
-    if (!ID_PATTERN.test(String(id).trim())) return { ok: false, error: "ID: 3-30 letters, numbers, . _ -" };
-    if (this.find(users, id) !== -1) return { ok: false, error: "This ID is already used." };
-    if (String(password).length < 4) return { ok: false, error: "Password needs at least 4 characters." };
-
-    if (role === ROLE_CO && users.filter(u => u.role === ROLE_CO).length >= MAX_CO_ADMINS) {
-      return { ok: false, error: `There can be only ${MAX_CO_ADMINS} Co-Admins.` };
-    }
-
-    const user = {
-      ...makeCredential(String(id), String(password)),
-      role,
-      tours: role === ROLE_MEMBER ? cleanTours(tours) : []
-    };
-
-    users.push(user);
-
-    return this.write(users) ? { ok: true, user: this.pub(user) } : { ok: false, error: "Browser storage is full." };
+    const token = readSessionToken();
+    return callSheetApi({
+      action: "createUser",
+      actor: token,
+      user: { id, password, role, tours }
+    });
   },
 
-  /* patch: { newId?, password?, tours?, role?, currentPassword? (only for the Main Admin's own account) } */
   async updateUser(actor, id, patch) {
-    const users = this.read();
-
-    if (!this.actorIsMain(users, actor)) return { ok: false, error: "Only the Main Admin can change accounts." };
-
-    const index = this.find(users, id);
-    if (index === -1) return { ok: false, error: "Account not found." };
-
-    const user = users[index];
-    const isSelf = user.role === ROLE_MAIN;
-
-    if (isSelf && !checkCredential(user, user.id, patch.currentPassword || "")) {
-      return { ok: false, error: "Current password is wrong." };
+    const token = readSessionToken();
+    const res = await callSheetApi({
+      action: "updateUser",
+      actor: token,
+      id,
+      patch
+    });
+    if (res?.ok && res.token) {
+      writeSessionToken(res.token);
     }
-
-    if (patch.newId !== undefined) {
-      const newId = String(patch.newId).trim();
-
-      if (!ID_PATTERN.test(newId)) return { ok: false, error: "ID: 3-30 letters, numbers, . _ -" };
-
-      const other = this.find(users, newId);
-      if (other !== -1 && other !== index) return { ok: false, error: "This ID is already used." };
-    }
-
-    if (patch.password !== undefined && patch.password !== "") {
-      if (String(patch.password).length < (isSelf ? 6 : 4)) {
-        return { ok: false, error: `Password needs at least ${isSelf ? 6 : 4} characters.` };
-      }
-    }
-
-    if (patch.role !== undefined && !isSelf) {
-      if (patch.role !== ROLE_CO && patch.role !== ROLE_MEMBER) return { ok: false, error: "Wrong role." };
-
-      const coCount = users.filter((u, i) => u.role === ROLE_CO && i !== index).length;
-
-      if (patch.role === ROLE_CO && coCount >= MAX_CO_ADMINS) {
-        return { ok: false, error: `There can be only ${MAX_CO_ADMINS} Co-Admins.` };
-      }
-    }
-
-    // apply
-    let updated = { ...user };
-    const newId = patch.newId !== undefined ? String(patch.newId).trim() : user.id;
-
-    if (patch.password) {
-      updated = { ...updated, ...makeCredential(newId, String(patch.password), user.ver) };
-    } else {
-      updated.id = newId;
-      updated.ver = (user.ver || 0) + 1;
-    }
-
-    if (patch.role !== undefined && !isSelf) updated.role = patch.role;
-    if (patch.tours !== undefined) updated.tours = cleanTours(patch.tours);
-    if (updated.role !== ROLE_MEMBER) updated.tours = [];
-
-    users[index] = updated;
-
-    return this.write(users) ? { ok: true, user: this.pub(updated) } : { ok: false, error: "Browser storage is full." };
+    return res;
   },
 
   async deleteUser(actor, id) {
-    const users = this.read();
-
-    if (!this.actorIsMain(users, actor)) return { ok: false, error: "Only the Main Admin can delete accounts." };
-
-    const index = this.find(users, id);
-    if (index === -1) return { ok: false, error: "Account not found." };
-    if (users[index].role === ROLE_MAIN) return { ok: false, error: "The Main Admin cannot be deleted." };
-
-    users.splice(index, 1);
-    this.write(users);
-
-    return { ok: true };
+    const token = readSessionToken();
+    return callSheetApi({
+      action: "deleteUser",
+      actor: token,
+      id
+    });
   },
 
   async exportData(actor) {
-    const users = this.read();
-
-    return this.actorIsMain(users, actor)
-      ? { ok: true, data: { type: "ffpts-accounts", users } }
-      : { ok: false, error: "Only the Main Admin can export accounts." };
+    const token = readSessionToken();
+    return callSheetApi({
+      action: "exportAccounts",
+      actor: token
+    });
   },
 
   async importData(actor, data) {
-    const users = this.read();
-
-    if (!this.actorIsMain(users, actor)) return { ok: false, error: "Only the Main Admin can import accounts." };
-
-    const incoming = data?.type === "ffpts-accounts" && Array.isArray(data.users) ? data.users : null;
-
-    const valid = incoming &&
-      incoming.every(u => u && typeof u.id === "string" && u.hash && u.salt && [ROLE_MAIN, ROLE_CO, ROLE_MEMBER].includes(u.role)) &&
-      incoming.filter(u => u.role === ROLE_MAIN).length === 1 &&
-      incoming.filter(u => u.role === ROLE_CO).length <= MAX_CO_ADMINS;
-
-    if (!valid) return { ok: false, error: "This is not a valid accounts file." };
-
-    this.write(incoming);
-
-    return { ok: true };
+    const token = readSessionToken();
+    return callSheetApi({
+      action: "importAccounts",
+      actor: token,
+      data
+    });
   }
 };
 
@@ -3577,10 +3521,10 @@ function readSessionToken() {
   }
 }
 
-function writeSessionToken(user) {
+function writeSessionToken(token) {
   try {
-    if (user) {
-      sessionStorage.setItem(SESSION_KEY, JSON.stringify({ id: user.id, ver: user.ver }));
+    if (token) {
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(token));
     } else {
       sessionStorage.removeItem(SESSION_KEY);
     }
@@ -3602,11 +3546,9 @@ function renderUserChip() {
 
 function startSession(user) {
   sessionUser = user;
-  writeSessionToken(user);
   renderUserChip();
 }
 
-/* leave everything: nobody stays inside a tournament after logout */
 function logout(message) {
   if (currentSlot && saveTimer) save();
 
@@ -3617,6 +3559,8 @@ function logout(message) {
   writeSessionToken(null);
   pendingSlot = null;
   currentSlot = null;
+  Object.keys(remoteSlotCache).forEach(k => delete remoteSlotCache[k]);
+  Object.keys(slotUpdatedAtMap).forEach(k => delete slotUpdatedAtMap[k]);
   state = defaultState();
 
   renderUserChip();
@@ -3627,16 +3571,16 @@ function logout(message) {
   if (message) showToast(message);
 }
 
-/* the account was changed by the Main Admin (maybe in another tab) */
 async function revalidateSession() {
   if (!sessionUser) return;
 
-  const user = await AuthBackend.restore({ id: sessionUser.id, ver: sessionUser.ver });
+  const user = await AuthBackend.restore(readSessionToken());
 
   if (!user) {
     logout("Your account was changed. Please login again.");
   } else {
     sessionUser = user;
+    renderUserChip();
   }
 }
 
@@ -3764,12 +3708,27 @@ function resetAllTournaments() {
     title: "Reset ALL tournaments",
     sub: "The scores, teams, logos, photos and branding of all 5 tournaments will be deleted. Their names and logos stay.",
     word: "RESET",
-    onOk: () => {
+    onOk: async () => {
       for (let n = 1; n <= SLOT_COUNT; n++) {
         try {
           localStorage.removeItem(slotKey(n));
         } catch (error) {
           console.error(error);
+        }
+        delete remoteSlotCache[n];
+        delete slotUpdatedAtMap[n];
+
+        const token = readSessionToken();
+        if (token) {
+          try {
+            await callSheetApi({
+              action: "saveSlot",
+              actor: token,
+              slot: n,
+              name: String(slotMeta[String(n)]?.name || ""),
+              state: null
+            });
+          } catch (e) {}
         }
       }
 
@@ -3867,7 +3826,6 @@ async function renderAdmin() {
   const coAdmins = users.filter(user => user.role === ROLE_CO).map(user => ({ ...user, _coCount: 0 }));
   const members = users.filter(user => user.role === ROLE_MEMBER).map(user => ({ ...user, _coCount: coAdmins.length }));
 
-  /* ----- co-admin: read-only overview ----- */
   if (!isMain()) {
     const line = user => `
       <div class="adm-line">
@@ -3892,7 +3850,6 @@ async function renderAdmin() {
     return;
   }
 
-  /* ----- main admin: full panel ----- */
   let resetRows = "";
 
   for (let n = 1; n <= SLOT_COUNT; n++) {
@@ -3984,7 +3941,7 @@ async function renderAdmin() {
     <article class="panel adm-panel">
       <div class="panel-title"><span class="title-dot gold"></span><h2>Export / Import Accounts</h2></div>
       <p class="muted small">
-        Accounts are saved in this browser for now (they move to the Google Sheet later).
+        Accounts are synced with Google Sheet.
         The file holds scrambled passwords, keep it private. Importing replaces all accounts and logs you out.
       </p>
 
@@ -3999,7 +3956,6 @@ async function renderAdmin() {
 }
 
 function bindAccessEvents() {
-  /* ---- login form ---- */
   $("loginForm")?.addEventListener("submit", async event => {
     event.preventDefault();
 
@@ -4013,7 +3969,6 @@ function bindAccessEvents() {
     }
   });
 
-  /* ---- confirmation pop-up ---- */
   $("authForm")?.addEventListener("submit", event => {
     event.preventDefault();
     if (!authModal) return;
@@ -4034,7 +3989,6 @@ function bindAccessEvents() {
     if (event.key === "Escape" && authModal) closeAuthModal();
   });
 
-  /* ---- header ---- */
   $("logoutTopBtn")?.addEventListener("click", () => logout("Logged out."));
   $("adminBackBtn")?.addEventListener("click", showTournaments);
   $("adminLogoutBtn")?.addEventListener("click", () => logout("Logged out."));
@@ -4043,7 +3997,6 @@ function bindAccessEvents() {
     if (event.target.closest("[data-admin-act='panel']")) showAdmin();
   });
 
-  /* ---- Admin Panel ---- */
   const root = $("adminRoot");
   if (!root) return;
 
@@ -4139,7 +4092,7 @@ function bindAccessEvents() {
     }
 
     if (el.dataset.reset) {
-      clearTournamentData(Number(el.dataset.reset));
+      await clearTournamentData(Number(el.dataset.reset));
       renderAdmin();
       return;
     }
@@ -4162,7 +4115,7 @@ function bindAccessEvents() {
 
       if (!result.ok) return showToast(result.error);
 
-      startSession(result.user);   // keep me logged in with the new details
+      startSession(result.user);
       showToast("Your account was saved.");
       renderAdmin();
       return;
@@ -4209,7 +4162,6 @@ function bindAccessEvents() {
     reader.readAsText(file);
   });
 
-  /* other tab changed an account */
   window.addEventListener("storage", event => {
     if (event.key === AuthBackend.KEY) revalidateSession();
   });
@@ -4219,8 +4171,8 @@ function bindAccessEvents() {
    TOURNAMENTS (5 slots): data, picker screen and switching
 ===================================== */
 
-let slotMeta = {};      // { "1": { name, logo } }
-let slotTimes = {};     // { "1": ms }
+let slotMeta = {};
+let slotTimes = {};
 const openSlotEditors = new Set();
 
 function defaultSlotName(n) {
@@ -4240,7 +4192,6 @@ function loadSlotRegistry() {
   slotMeta = readJson(META_KEY, {}) || {};
   slotTimes = readJson(TS_KEY, {}) || {};
 
-  // old single-tournament save becomes Tournament 1 (old key is left untouched)
   try {
     const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
 
@@ -4286,6 +4237,18 @@ function tournamentLabel(n) {
 }
 
 function slotSummary(n) {
+  const remote = remoteSlotCache[Number(n)];
+  if (remote && remote.state) {
+    const count = list =>
+      Array.isArray(list)
+        ? list.filter(match => Array.isArray(match) && matchHasData(match)).length
+        : 0;
+    return {
+      normal: count(remote.state.matches),
+      rush: count(remote.state.rushMatches)
+    };
+  }
+
   let raw = null;
 
   try {
@@ -4320,7 +4283,6 @@ function formatSavedTime(ms) {
   });
 }
 
-/* a tournament the person has no permission for: visible, but locked */
 function lockedCardHtml(n, meta) {
   return `
     <article class="panel tour-slot is-locked" data-slot="${n}">
@@ -4352,8 +4314,8 @@ function renderTournaments() {
   loadSlotRegistry();
   renderPickerAdminBar();
 
-  const canEdit = isAdminRole();   // rename / logo: Main Admin + Co-Admins
-  const canReset = isMain();       // reset data: Main Admin only
+  const canEdit = isAdminRole();
+  const canReset = isMain();
   let html = "";
   let openCount = 0;
 
@@ -4361,7 +4323,6 @@ function renderTournaments() {
     const lockChip = "";
     const meta = slotMeta[String(n)] || {};
 
-    // all 5 tournaments are shown; the ones without permission are locked
     if (!canOpenTournament(n)) {
       html += lockedCardHtml(n, meta);
       continue;
@@ -4461,16 +4422,16 @@ function updateTourLabel() {
   }
 }
 
-function showTournaments() {
-  // keep the tournament that was open safe before leaving it
+async function showTournaments() {
   if (currentSlot && saveTimer) save();
 
+  await syncAllSlotsFromSheet();
   renderTournaments();
   setView("tournaments");
   playEnter($("tournamentsView"));
 }
 
-function openTournament(n) {
+async function openTournament(n) {
   if (!canOpenTournament(n)) {
     showToast("You do not have access to this tournament.");
     return;
@@ -4478,14 +4439,15 @@ function openTournament(n) {
 
   if (currentSlot && saveTimer) save();
 
-  currentSlot = n;
+  currentSlot = Number(n);
 
   try {
-    localStorage.setItem(ACTIVE_KEY, String(n));
+    localStorage.setItem(ACTIVE_KEY, String(currentSlot));
   } catch (error) {
     // not important
   }
 
+  await loadFromSheet(currentSlot);
   load();
 
   currentMatch = 0;
@@ -4499,7 +4461,7 @@ function openTournament(n) {
   playEnter($("homeView"));
 }
 
-function clearTournamentData(n) {
+async function clearTournamentData(n) {
   const ok = confirm(
     `Clear all data of ${tournamentLabel(n)}?\n\n` +
     "Scores, teams, logos, photos and branding of this tournament will be deleted.\n" +
@@ -4517,6 +4479,21 @@ function clearTournamentData(n) {
 
   delete slotTimes[String(n)];
   saveSlotTimes();
+  delete remoteSlotCache[Number(n)];
+  delete slotUpdatedAtMap[Number(n)];
+
+  const token = readSessionToken();
+  if (token) {
+    try {
+      await callSheetApi({
+        action: "saveSlot",
+        actor: token,
+        slot: Number(n),
+        name: String(slotMeta[String(n)]?.name || ""),
+        state: null
+      });
+    } catch (e) {}
+  }
 
   if (n === currentSlot) {
     clearTimeout(saveTimer);
@@ -4535,7 +4512,7 @@ function bindTournamentEvents() {
   const wrap = $("tourSlots");
   if (!wrap) return;
 
-  wrap.addEventListener("click", event => {
+  wrap.addEventListener("click", async event => {
     const open = event.target.closest("[data-slot-open]");
     const edit = event.target.closest("[data-slot-edit]");
     const clear = event.target.closest("[data-slot-clear]");
@@ -4550,7 +4527,7 @@ function bindTournamentEvents() {
     if (clear && !isMain()) return;
 
     if (open) {
-      openTournament(Number(open.dataset.slotOpen));
+      await openTournament(Number(open.dataset.slotOpen));
       return;
     }
 
@@ -4568,7 +4545,7 @@ function bindTournamentEvents() {
     }
 
     if (clear && !clear.disabled) {
-      clearTournamentData(Number(clear.dataset.slotClear));
+      await clearTournamentData(Number(clear.dataset.slotClear));
       return;
     }
 
@@ -4582,7 +4559,6 @@ function bindTournamentEvents() {
     }
   });
 
-  // name: update meta + the card title without re-rendering (keeps typing focus)
   wrap.addEventListener("input", event => {
     const input = event.target.closest("[data-slot-name]");
     if (!input || !isAdminRole()) return;
@@ -4626,7 +4602,6 @@ function getStartSlot() {
     return fromUrl;
   }
 
-  // old live-stream links (#live-...) without ?t=  ->  last opened tournament
   if (window.location.hash && LIVE_HASH_MAP[window.location.hash]) {
     const last = Number(readJson(ACTIVE_KEY, 1));
     return last >= 1 && last <= SLOT_COUNT ? last : 1;
@@ -4635,8 +4610,6 @@ function getStartSlot() {
   return null;
 }
 
-/* If index.html / style.css are older than app.js, the login page, Admin Panel and locks
-   would silently be missing. Show a clear message instead. */
 function filesMismatchMessage() {
   const required = ["loginView", "tournamentsView", "adminView", "tourSlots", "userChip", "authOverlay", "loginForm"];
   const missing = required.filter(id => !document.getElementById(id));
@@ -4694,7 +4667,6 @@ function showFilesMismatch(reason) {
   bindTournamentEvents();
   bindAccessEvents();
 
-  // Live overlay links only DISPLAY a poster (OBS / stream), so they open without a login.
   if (isLiveLink && requestedSlot) {
     currentSlot = requestedSlot;
     load();
@@ -4706,13 +4678,14 @@ function showFilesMismatch(reason) {
     return;
   }
 
-  // everything else starts at the login page
   pendingSlot = requestedSlot;
   renderAll();
 
   const user = await AuthBackend.restore(readSessionToken());
 
   if (user) {
+    sessionUser = user;
+    await syncAllSlotsFromSheet();
     finishLogin(user);
   } else {
     showLogin();
