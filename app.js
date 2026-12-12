@@ -3088,7 +3088,7 @@ function openLivePopup(hashKey) {
    ACCOUNTS: LOGIN, ROLES AND ADMIN PANEL
 
    Roles
-   - Main Admin : exactly 1. Can do everything.
+   - Main Admin : JIN-WOO (default). Can do everything.
    - Co-Admin   : up to 3, made / removed ONLY by the Main Admin. Sees the Admin Panel
                   (read-only overview) and every tournament.
    - Member     : sees only the tournaments the Main Admin gave to them. No Admin Panel.
@@ -3109,6 +3109,11 @@ const MAX_CO_ADMINS = 3;
 const ID_PATTERN = /^[A-Za-z0-9._-]{3,30}$/;
 const SESSION_KEY = "ffpts:session2";
 const LOCK_KEY = "ffpts:lock";
+
+const DEFAULT_MAIN_ADMIN = {
+  id: "JIN-WOO",
+  password: "10122394"
+};
 
 let sessionUser = null;   // { id, role, tours, ver }  (the person who is logged in)
 let pendingSlot = null;   // tournament requested by a ?t= link, opened after login
@@ -3371,35 +3376,45 @@ const AuthBackend = {
 
   async init() {
     // convert the older "login per tournament" settings into accounts (once)
-    if (this.read().length) return;
+    if (!this.read().length) {
+      const old = readJson("ffpts:auth", null);
+      if (old?.admin?.hash) {
+        const users = [{ ...old.admin, role: ROLE_MAIN, tours: [], ver: old.admin.ver || 1 }];
 
-    const old = readJson("ffpts:auth", null);
-    if (!old?.admin?.hash) return;
+        Object.entries(old.slots || {}).forEach(([slot, credential]) => {
+          if (!credential?.hash || this.find(users, credential.id) !== -1) return;
+          users.push({ ...credential, role: ROLE_MEMBER, tours: cleanTours([slot]), ver: credential.ver || 1 });
+        });
 
-    const users = [{ ...old.admin, role: ROLE_MAIN, tours: [], ver: old.admin.ver || 1 }];
+        this.write(users);
+      }
+    }
 
-    Object.entries(old.slots || {}).forEach(([slot, credential]) => {
-      if (!credential?.hash || this.find(users, credential.id) !== -1) return;
-      users.push({ ...credential, role: ROLE_MEMBER, tours: cleanTours([slot]), ver: credential.ver || 1 });
-    });
+    // Ensure default Main Admin (JIN-WOO) exists if no Main Admin is present
+    const currentUsers = this.read();
+    if (!currentUsers.some(user => user.role === ROLE_MAIN)) {
+      const defaultId = String(DEFAULT_MAIN_ADMIN.id || "JIN-WOO").trim();
+      const defaultPass = String(DEFAULT_MAIN_ADMIN.password || "10122394");
 
-    this.write(users);
+      if (ID_PATTERN.test(defaultId) && defaultPass.length >= 6) {
+        const mainUser = {
+          ...makeCredential(defaultId, defaultPass),
+          role: ROLE_MAIN,
+          tours: []
+        };
+
+        const filtered = currentUsers.filter(u => u.id.toLowerCase() !== defaultId.toLowerCase());
+        this.write([mainUser, ...filtered]);
+      }
+    }
   },
 
   async needsSetup() {
-    return !this.read().some(user => user.role === ROLE_MAIN);
+    return false;
   },
 
-  async setupMainAdmin(id, password) {
-    if (!(await this.needsSetup())) return { ok: false, error: "A Main Admin already exists." };
-    if (!ID_PATTERN.test(id.trim())) return { ok: false, error: "ID: 3-30 letters, numbers, . _ -" };
-    if (password.length < 6) return { ok: false, error: "Password needs at least 6 characters." };
-
-    const user = { ...makeCredential(id, password), role: ROLE_MAIN, tours: [] };
-
-    if (!this.write([user])) return { ok: false, error: "Browser storage is full." };
-
-    return { ok: true, user: this.pub(user) };
+  async setupMainAdmin() {
+    return { ok: false, error: "Main Admin setup is disabled." };
   },
 
   async login(id, password) {
