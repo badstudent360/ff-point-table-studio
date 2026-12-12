@@ -7,6 +7,7 @@
    - Teams reaching Target Points are marked ELIGIBLE
    - First ELIGIBLE team to win BOOYAH! after reaching Target Points becomes Champion
    - Frequent jagged electric lightning FX + Instant Web <-> Live Stream Auto-Sync
+   - Auth & Permissions via Backup/Sheet + Tournament Data strictly in localStorage
 ===================================== */
 
 const DEFAULT_PLACEMENT = [12, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 0];
@@ -59,8 +60,8 @@ const COUNTRY_EMOJI = Object.fromEntries(
 
 /* =====================================
    TOURNAMENT SLOTS (5 separate tournaments)
-   Every slot has its own saved data (Normal Tour + Champion Rush),
-   its own name and logo. Nothing is shared between slots.
+   Tournament data is stored strictly in localStorage.
+   Auth & tournament permissions use the remote backend.
 ===================================== */
 const LEGACY_STORAGE_KEY = "ffPointTableStudio"; // old single-tournament save
 const SLOT_COUNT = 5;
@@ -70,9 +71,6 @@ const ACTIVE_KEY = "ffpts:active";  // last opened slot number
 
 const SHEET_API_URL =
   "https://script.google.com/macros/s/AKfycbxJDG1gUYmGdSvV47OvW8y_dDBNYHqR17TvObS8FpKJLgmdgJ1rsp-oH-4w-zXSSrdr1g/exec";
-
-const slotUpdatedAtMap = {};
-const remoteSlotCache = {};
 
 async function callSheetApi(payload) {
   const res = await fetch(SHEET_API_URL, {
@@ -86,43 +84,6 @@ async function callSheetApi(payload) {
     return { ok: false, error: data?.error || `HTTP ${res.status}` };
   }
   return data;
-}
-
-async function fetchRemoteSlot(slotNum, force = false) {
-  const n = Number(slotNum);
-  if (!Number.isInteger(n) || n < 1 || n > SLOT_COUNT) return null;
-  if (!force && remoteSlotCache[n]) return remoteSlotCache[n];
-
-  const token = readSessionToken();
-  if (!token) return null;
-
-  const res = await callSheetApi({
-    action: "loadSlot",
-    actor: token,
-    slot: n
-  });
-
-  if (res?.ok) {
-    const entry = {
-      slot: n,
-      name: String(res.name || ""),
-      updatedAt: Number(res.updatedAt || 0),
-      state: res.state || null
-    };
-    remoteSlotCache[n] = entry;
-    slotUpdatedAtMap[n] = entry.updatedAt;
-    return entry;
-  }
-
-  return null;
-}
-
-async function syncAllSlotsFromSheet() {
-  for (let n = 1; n <= SLOT_COUNT; n++) {
-    if (canOpenTournament(n)) {
-      await fetchRemoteSlot(n, true);
-    }
-  }
 }
 
 let currentSlot = null;             // slot that is open right now (1..5)
@@ -310,23 +271,11 @@ function normalizeState(data) {
 
 
 /* =====================================
-   LOAD & SAVE
+   LOAD & SAVE (LOCALSTORAGE ONLY FOR TOURNAMENT DATA)
 ===================================== */
 
 function load() {
   const key = currentStorageKey();
-  const cached = currentSlot ? remoteSlotCache[currentSlot] : null;
-
-  if (cached && cached.state) {
-    state = normalizeState(cached.state);
-    slotUpdatedAtMap[currentSlot] = Number(cached.updatedAt || 0);
-    if (key) {
-      try {
-        localStorage.setItem(key, JSON.stringify(state));
-      } catch (e) {}
-    }
-    return;
-  }
 
   if (!key) {
     state = defaultState();
@@ -340,31 +289,6 @@ function load() {
     console.error("Could not load saved data:", error);
     state = defaultState();
   }
-}
-
-async function loadFromSheet(slotNum) {
-  const n = Number(slotNum || currentSlot);
-  if (!n) return false;
-  const entry = await fetchRemoteSlot(n, true);
-  if (!entry) return false;
-
-  if (entry.state) {
-    state = normalizeState(entry.state);
-    if (currentStorageKey()) {
-      try {
-        localStorage.setItem(currentStorageKey(), JSON.stringify(state));
-      } catch (e) {}
-    }
-  } else {
-    state = defaultState();
-  }
-
-  slotUpdatedAtMap[n] = Number(entry.updatedAt || 0);
-  if (entry.name) {
-    slotMeta[String(n)] = { ...(slotMeta[String(n)] || {}), name: entry.name };
-    saveSlotMeta();
-  }
-  return true;
 }
 
 function save() {
@@ -381,69 +305,25 @@ function save() {
     touchSlotTimestamp(slotNum);
     broadcastStateUpdate();
     storageWarned = false;
-  } catch (error) {
-    console.warn("Local storage warning:", error);
-  }
 
-  const token = readSessionToken();
-  if (!token) {
-    if ($("saveState")) $("saveState").textContent = "● LOCAL AUTO-SAVE";
+    if ($("saveState")) {
+      $("saveState").textContent = "● LOCAL AUTO-SAVE";
+    }
     return true;
+  } catch (error) {
+    console.error("Could not save data to localStorage:", error);
+    if ($("saveState")) {
+      $("saveState").textContent = "● LOCAL STORAGE FULL";
+    }
+    if (!storageWarned) {
+      storageWarned = true;
+      alert(
+        "Could not save changes to browser localStorage.\n\n" +
+        "Please click Backup to download your data, and use smaller images."
+      );
+    }
+    return false;
   }
-
-  if ($("saveState")) $("saveState").textContent = "● SAVING...";
-
-  const payload = {
-    action: "saveSlot",
-    actor: token,
-    slot: slotNum,
-    name: String(slotMeta[String(slotNum)]?.name || state.tournamentName || ""),
-    state: state
-  };
-
-  if (slotUpdatedAtMap[slotNum] !== undefined) {
-    payload.expectedUpdatedAt = Number(slotUpdatedAtMap[slotNum]);
-  }
-
-  callSheetApi(payload)
-    .then(res => {
-      if (res?.ok) {
-        const nextTs = Number(res.updatedAt || Date.now());
-        slotUpdatedAtMap[slotNum] = nextTs;
-        remoteSlotCache[slotNum] = {
-          slot: slotNum,
-          name: payload.name,
-          updatedAt: nextTs,
-          state: JSON.parse(JSON.stringify(state))
-        };
-        if ($("saveState")) {
-          $("saveState").textContent = "● AUTO-SAVED";
-          setTimeout(() => {
-            if ($("saveState")) $("saveState").textContent = "● LOCAL AUTO-SAVE";
-          }, 900);
-        }
-      } else if (res?.conflict) {
-        if ($("saveState")) $("saveState").textContent = "● CONFLICT";
-        showToast(res.error || "Updated by another account. Reloading latest data...");
-        loadFromSheet(slotNum).then(() => renderAll());
-      } else {
-        if ($("saveState")) $("saveState").textContent = "● SAVE FAILED";
-        showToast(res?.error || "Could not save to Google Sheet.");
-      }
-    })
-    .catch(err => {
-      console.error("Could not save data:", err);
-      if ($("saveState")) $("saveState").textContent = "● SAVE FAILED";
-      if (!storageWarned) {
-        storageWarned = true;
-        alert(
-          "Could not sync your latest changes to Google Sheet.\n\n" +
-          "Please click Backup to download your data, and use smaller images."
-        );
-      }
-    });
-
-  return true;
 }
 
 function saveSoon() {
@@ -3556,8 +3436,6 @@ function logout(message) {
   writeSessionToken(null);
   pendingSlot = null;
   currentSlot = null;
-  Object.keys(remoteSlotCache).forEach(k => delete remoteSlotCache[k]);
-  Object.keys(slotUpdatedAtMap).forEach(k => delete slotUpdatedAtMap[k]);
   state = defaultState();
 
   renderUserChip();
@@ -3698,34 +3576,19 @@ function confirmTyped({ title, sub, word, onOk }) {
   });
 }
 
-/* ---------- reset tournaments (Main Admin) ---------- */
+/* ---------- reset tournaments (Main Admin, localStorage only) ---------- */
 
 function resetAllTournaments() {
   confirmTyped({
     title: "Reset ALL tournaments",
-    sub: "The scores, teams, logos, photos and branding of all 5 tournaments will be deleted. Their names and logos stay.",
+    sub: "The scores, teams, logos, photos and branding of all 5 tournaments in localStorage will be deleted. Their names and logos stay.",
     word: "RESET",
-    onOk: async () => {
+    onOk: () => {
       for (let n = 1; n <= SLOT_COUNT; n++) {
         try {
           localStorage.removeItem(slotKey(n));
         } catch (error) {
           console.error(error);
-        }
-        delete remoteSlotCache[n];
-        delete slotUpdatedAtMap[n];
-
-        const token = readSessionToken();
-        if (token) {
-          try {
-            await callSheetApi({
-              action: "saveSlot",
-              actor: token,
-              slot: n,
-              name: String(slotMeta[String(n)]?.name || ""),
-              state: null
-            });
-          } catch (e) {}
         }
       }
 
@@ -4089,7 +3952,7 @@ function bindAccessEvents() {
     }
 
     if (el.dataset.reset) {
-      await clearTournamentData(Number(el.dataset.reset));
+      clearTournamentData(Number(el.dataset.reset));
       renderAdmin();
       return;
     }
@@ -4234,18 +4097,6 @@ function tournamentLabel(n) {
 }
 
 function slotSummary(n) {
-  const remote = remoteSlotCache[Number(n)];
-  if (remote && remote.state) {
-    const count = list =>
-      Array.isArray(list)
-        ? list.filter(match => Array.isArray(match) && matchHasData(match)).length
-        : 0;
-    return {
-      normal: count(remote.state.matches),
-      rush: count(remote.state.rushMatches)
-    };
-  }
-
   let raw = null;
 
   try {
@@ -4419,16 +4270,15 @@ function updateTourLabel() {
   }
 }
 
-async function showTournaments() {
+function showTournaments() {
   if (currentSlot && saveTimer) save();
 
-  await syncAllSlotsFromSheet();
   renderTournaments();
   setView("tournaments");
   playEnter($("tournamentsView"));
 }
 
-async function openTournament(n) {
+function openTournament(n) {
   if (!canOpenTournament(n)) {
     showToast("You do not have access to this tournament.");
     return;
@@ -4444,7 +4294,6 @@ async function openTournament(n) {
     // not important
   }
 
-  await loadFromSheet(currentSlot);
   load();
 
   currentMatch = 0;
@@ -4458,7 +4307,7 @@ async function openTournament(n) {
   playEnter($("homeView"));
 }
 
-async function clearTournamentData(n) {
+function clearTournamentData(n) {
   const ok = confirm(
     `Clear all data of ${tournamentLabel(n)}?\n\n` +
     "Scores, teams, logos, photos and branding of this tournament will be deleted.\n" +
@@ -4476,21 +4325,6 @@ async function clearTournamentData(n) {
 
   delete slotTimes[String(n)];
   saveSlotTimes();
-  delete remoteSlotCache[Number(n)];
-  delete slotUpdatedAtMap[Number(n)];
-
-  const token = readSessionToken();
-  if (token) {
-    try {
-      await callSheetApi({
-        action: "saveSlot",
-        actor: token,
-        slot: Number(n),
-        name: String(slotMeta[String(n)]?.name || ""),
-        state: null
-      });
-    } catch (e) {}
-  }
 
   if (n === currentSlot) {
     clearTimeout(saveTimer);
@@ -4509,7 +4343,7 @@ function bindTournamentEvents() {
   const wrap = $("tourSlots");
   if (!wrap) return;
 
-  wrap.addEventListener("click", async event => {
+  wrap.addEventListener("click", event => {
     const open = event.target.closest("[data-slot-open]");
     const edit = event.target.closest("[data-slot-edit]");
     const clear = event.target.closest("[data-slot-clear]");
@@ -4524,7 +4358,7 @@ function bindTournamentEvents() {
     if (clear && !isMain()) return;
 
     if (open) {
-      await openTournament(Number(open.dataset.slotOpen));
+      openTournament(Number(open.dataset.slotOpen));
       return;
     }
 
@@ -4542,7 +4376,7 @@ function bindTournamentEvents() {
     }
 
     if (clear && !clear.disabled) {
-      await clearTournamentData(Number(clear.dataset.slotClear));
+      clearTournamentData(Number(clear.dataset.slotClear));
       return;
     }
 
@@ -4682,7 +4516,6 @@ function showFilesMismatch(reason) {
 
   if (user) {
     sessionUser = user;
-    await syncAllSlotsFromSheet();
     finishLogin(user);
   } else {
     showLogin();
