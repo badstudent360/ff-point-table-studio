@@ -706,7 +706,7 @@ function playEnter(view) {
   view.classList.add("enter");
 
   clearTimeout(enterTimer);
-  enterTimer = setTimeout(() => view.classList.remove("enter"), 1500);
+  enterTimer = setTimeout(() => view.classList.remove("enter"), 200);
 }
 
 
@@ -837,10 +837,7 @@ function setView(view, match) {
 
   playEnter(target);
 
-  window.scrollTo({
-    top: 0,
-    behavior: "smooth"
-  });
+  window.scrollTo(0, 0);
 }
 
 
